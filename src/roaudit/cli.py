@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -81,10 +82,9 @@ def previous_report(path, fmt):
         header = stream.read(1024).replace(b"\r\n", b"\n")
     if fmt == "html":
         return b"<title>Project report \xc2\xb7 RoAudit</title>" in header
-    return (
-        header.startswith(b"# RoAudit\n\n" if fmt == "markdown" else b"RoAudit\n\n")
-        and b" files " in header
-    )
+    return re.match(
+        rb"(# )?RoAudit\n\n\d+/\d+ files \xc2\xb7 \d+ lines \xc2\xb7 \d+ findings", header
+    ) is not None and header.startswith(b"# ") == (fmt == "markdown")
 
 
 def destinations(args):
@@ -116,12 +116,23 @@ def write_report(path, text, force):
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as out:
             out.write(text)
+        if os.name != "nt":
+            mask = os.umask(0)
+            os.umask(mask)
+            os.chmod(temp, 0o666 & ~mask)  # mkstemp makes private files.
         if force:
             os.replace(temp, path)
         elif os.name == "nt":
             os.rename(temp, path)
         else:
-            os.link(temp, path)
+            try:
+                os.link(temp, path)  # Fails if another process created the file meanwhile.
+            except FileExistsError:
+                raise
+            except OSError:  # Not every file system supports hard links.
+                if path.exists():
+                    raise
+                os.rename(temp, path)
     finally:
         Path(temp).unlink(missing_ok=True)
 

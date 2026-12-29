@@ -9,13 +9,22 @@ examples. They illustrate a change to review, never a patch to apply blindly.
 | [RA101](#ra101) | Tree traversal in a frame callback | Warning | Medium | Medium |
 | [RA102](#ra102) | Instance creation in a frame callback | Info | Medium | Medium |
 | [RA103](#ra103) | Front removal inside a loop | Info | Medium | Medium |
+| [RA104](#ra104) | Parent passed to Instance.new | Info | High | Small |
 | [RA201](#ra201) | Discarded connection in a frame callback | Warning | Medium | Small |
+| [RA202](#ra202) | Service listener added by a repeating event | Warning | Medium | Medium |
 | [RA301](#ra301) | Legacy scheduler call | Warning | High | Small |
 | [RA302](#ra302) | Function above complexity limit | Info | High | Large |
 | [RA303](#ra303) | Repeated literal table key | Warning | High | Small |
 | [RA304](#ra304) | Possible yield in a render callback | Warning | Medium | Medium |
 | [RA305](#ra305) | Unchecked WaitForChild timeout | Warning | Medium | Small |
+| [RA306](#ra306) | Server waits for a client reply | Warning | High | Medium |
+| [RA307](#ra307) | Data store request without error handling | Warning | Medium | Small |
+| [RA308](#ra308) | ProcessReceipt assigned in several scripts | Error | Medium | Medium |
+| [RA309](#ra309) | Deprecated Roblox API | Info | High | Medium |
 | [RA401](#ra401) | Circular module dependency | Warning | Medium | Medium |
+| [RA402](#ra402) | Client code reads a server-only container | Error | High | Small |
+| [RA403](#ra403) | Duplicated function body | Info | High | Medium |
+| [RA501](#ra501) | Unchecked value from a client | Warning | Medium | Small |
 
 **Severity** helps prioritize review. **High confidence** means RoAudit can
 identify the stated syntactic pattern under the documented assumptions.
@@ -33,12 +42,16 @@ functions, local function declarations and short chains of local aliases
 without reassignments. A similarly named event on an unknown object is
 insufficient. The supported registrations are:
 
-- `Connect` or `ConnectParallel` on `Heartbeat`, `PreAnimation`, `PreSimulation`,
+- `Connect`, `ConnectParallel` or the older `connect` on `Heartbeat`, `PreAnimation`, `PreSimulation`,
   `PostSimulation`, `Stepped`, `PreRender` or `RenderStepped`.
 - `BindToRenderStep` with its third argument as the callback.
 
-The rules examine the callback's own body. They omit nested functions, calls
-inside helpers invoked by the callback, event wrappers and `Once` registrations.
+The rules examine the callback and the functions of the same file that it calls
+unconditionally, including methods such as `self:Update()` when only one method in
+the file has that name. They omit nested functions, helpers called inside a condition,
+helpers from other modules, event wrappers and `Once` registrations. Code inside
+`if cache == nil then cache = ... end`, or after `if cache then return end`, is
+skipped when it stores a value that cannot be nil, because it runs once.
 If several signals share one function, each suspicious call appears once per
 rule. A guard may already limit how often an operation occurs.
 
@@ -66,7 +79,8 @@ lifetimes. See [script memory usage](https://create.roblox.com/docs/performance-
 **Front removal inside a loop.** In an array, removing the first entry
 shifts the others. Repeating this to drain the whole array can take quadratic
 work. The rule checks `table.remove(queue, 1)` on a variable from outside the
-loop. It skips one-time loop setup and fresh local queues inside the loop.
+loop, or on a field such as `self.queue`. It skips one-time loop setup, fresh local
+queues inside the loop and lists kept below a limit with `#list > limit`.
 Small arrays or an early exit may make the shift negligible.
 
 ```luau
@@ -84,6 +98,14 @@ table.clear(jobs)
 For a live queue, use head and tail indices and clear consumed slots. See
 [table.remove](https://create.roblox.com/docs/reference/engine/libraries/table#remove).
 
+## RA104
+
+**Parent passed to Instance.new.** `Instance.new("Part", workspace)` puts the part
+in the world before its properties are set. Later changes can each trigger
+replication, layout or physics work. Roblox marks the parent argument as [not
+recommended for performance](https://create.roblox.com/docs/reference/engine/datatypes/Instance#new).
+Set `Parent` last. The gain is small for objects you rarely create.
+
 ## RA201
 
 **Discarded connection in a frame callback.** A standalone `:Connect(...)`
@@ -94,6 +116,26 @@ to setup and call `handle:Disconnect()` on teardown. A custom signal or an
 owner destroyed immediately may clean itself up. A saved handle is outside
 the rule's scope even if cleanup never occurs.
 See [RBXScriptSignal](https://create.roblox.com/docs/reference/engine/datatypes/RBXScriptSignal).
+
+## RA202
+
+**Service listener added by a repeating event.** A handler such as `PlayerAdded`
+connects to an event of a service and drops the connection:
+
+```luau
+Players.PlayerAdded:Connect(function(player)
+    RunService.Heartbeat:Connect(function()
+        update(player)
+    end)
+end)
+```
+
+`RunService` never goes away, so one listener stays behind for every player who
+ever joined, and it keeps that player's data in memory. Store the connection and
+disconnect it when the player leaves. Connections to the player's own events are
+not reported, because [Destroy](https://create.roblox.com/docs/reference/engine/classes/Instance#Destroy)
+disconnects them. A handler that starts with `if connected then return end` and then
+sets that flag is not reported either.
 
 ## RA301
 
@@ -172,9 +214,42 @@ if marker then
 end
 ```
 
-Only literal numeric timeouts and direct accesses are checked. Assigned
+Only literal timeouts below an hour and direct accesses are checked. Assigned
 values, assertions, fallback expressions and dynamic durations are outside
 the rule's scope. A custom method may guarantee a result.
+
+## RA306
+
+**Server waits for a client reply.** With `RemoteFunction:InvokeClient`, a client
+that never returns leaves the server thread waiting forever, and a client that
+errors or leaves raises an error on the server. Roblox [documents these risks](https://create.roblox.com/docs/reference/engine/classes/RemoteFunction#InvokeClient)
+and suggests `RemoteEvent:FireClient`. Wrapping the call in `pcall` handles the
+errors but not the endless wait.
+
+## RA307
+
+**Data store request without error handling.** Data store requests can fail, and
+Roblox advises [wrapping them in pcall](https://create.roblox.com/docs/cloud-services/data-stores).
+The rule recognizes stores obtained from `DataStoreService` in the same file. It
+also knows fields such as `self.store`. It is silent when the function runs under
+`pcall` in that file, directly or through other functions, when it directly returns
+the request to its caller, or when an unknown wrapper receives it. After
+a failed load, do not save default data over the player's progress.
+
+## RA308
+
+**ProcessReceipt assigned in several scripts.** [ProcessReceipt](https://create.roblox.com/docs/reference/engine/classes/MarketplaceService#ProcessReceipt)
+holds one callback, so the last script to assign it wins and purchases handled
+elsewhere may never be granted. Use one handler that looks up the product.
+Several places in one repository can each have their own handler. Scan them with
+their own Rojo project to avoid this finding.
+
+## RA309
+
+**Deprecated Roblox API.** Checks a short list that Roblox marks as deprecated:
+the `Body...` movers such as `BodyVelocity` and `BodyGyro`, `RocketPropulsion`, and
+the Workspace methods starting with `FindPartOnRay` and `FindPartsInRegion3`. The replacements behave
+differently, so test the change. Studio reports many more deprecated members.
 
 ## RA401
 
@@ -193,3 +268,40 @@ side of short-circuit operators. A static edge does not establish that the
 module runs or that the inferred tree matches Studio. See
 [Roblox module guidance](https://create.roblox.com/docs/scripting/module)
 and [require path resolution](https://create.roblox.com/docs/reference/engine/globals/LuaGlobals#require).
+
+## RA402
+
+**Client code reads a server-only container.** The contents of [ServerStorage](https://create.roblox.com/docs/reference/engine/classes/ServerStorage)
+and `ServerScriptService` do not replicate to clients. A client script that looks
+inside finds nothing, and `WaitForChild` keeps waiting. A script counts as client
+code when its name ends in `.client`, or when it sits under StarterPlayer,
+StarterGui, StarterPack or ReplicatedFirst in the Rojo tree or folder path. Shared
+modules are not reported. One finding is shown per service and file.
+
+## RA403
+
+**Duplicated function body.** Two functions have the same parameters and exactly
+the same code, ignoring comments and whitespace. Only functions of at least 10
+lines and 80 tokens count. The finding points to the first copy. Copies in
+separate places of one experience can be intentional.
+
+## RA501
+
+**Unchecked value from a client.** Exploiters can fire a remote with any value.
+The rule looks at `OnServerEvent` and `OnServerInvoke` handlers and reports an
+argument, or a field of it, that is never checked and is used to destroy or change
+an object, set a property such as `WalkSpeed` or `Value`, deal damage or change a
+number:
+
+```luau
+sell.OnServerEvent:Connect(function(player, crate, price)
+    player.leaderstats.Coins.Value += price
+    crate:Destroy()
+end)
+```
+
+Look the price up on the server and confirm that the player owns the crate. A
+comparison, lookup or function call that receives the value counts as a check, and
+handlers that test a permission such as `isAdmin` are skipped. Silence does not mean
+the handler is safe. Testing only `if amount then` is not a check. See [securing the
+client-server boundary](https://create.roblox.com/docs/scripting/security/client-server-boundary).

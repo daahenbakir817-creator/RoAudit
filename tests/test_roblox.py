@@ -182,7 +182,6 @@ class RemoteTests(unittest.TestCase):
             "if not isValid(value) then return end value:Destroy()",
             "local item = items[value] if item then item:Destroy() end",
             "assert(value) coins.Value += value",
-            "local amount = value coins.Value += amount",
             "value = clean(value) coins.Value += value",
             "print(player.Name)",
             "settings[player] = value",

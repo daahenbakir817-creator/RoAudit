@@ -4,6 +4,19 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
+from .flow import (
+    CONNECT,
+    Functions,
+    Guards,
+    changed_globals,
+    discarded,
+    global_name,
+    is_instance_new,
+    place,
+    resolve,
+    scope,
+    service,
+)
 from .syntax import nodes as n
 from .syntax.parser import ParsedChunk
 
@@ -188,52 +201,13 @@ RULES = {
 
 _RENDER = {"RenderStepped", "PreRender"}
 _FRAME = _RENDER | {"Heartbeat", "Stepped", "PreAnimation", "PreSimulation", "PostSimulation"}
-# Older projects still use the lowercase alias.
-_CONNECT = {"Connect", "ConnectParallel", "connect"}
 _LEGACY = {"wait", "spawn", "delay"}
-
-
-def _scope(func: n.Function) -> Iterator[n.Node]:
-    """Visit a single function without attributing nested callbacks to it."""
-    stack = [func.body]
-    while stack:
-        node = stack.pop()
-        if isinstance(node, n.Function):
-            continue
-        yield node
-        stack.extend(node.children())
-
-
-def reach(func: n.Function) -> Iterator[n.Node]:
-    """Visit a function and the local helpers it calls unconditionally."""
-    seen, pending = {func}, [func]
-    while pending:
-        current = pending.pop()
-        for node in _scope(current):
-            yield node
-            if not isinstance(node, n.Call):
-                continue
-            helper = _resolve(node.func)
-            if isinstance(helper, n.Function) and helper not in seen and _always_runs(node, current):
-                seen.add(helper)
-                pending.append(helper)
-
-
-def _always_runs(node: n.Node, func: n.Function) -> bool:
-    for parent in node.ancestors():
-        if parent is func:
-            return True
-        if isinstance(parent, (n.If, n.IfExpr)) or (
-            isinstance(parent, n.Binary) and parent.op in {"and", "or"}
-        ):
-            return False
-    return False
 
 
 def complexity(func: n.Function) -> int:
     """Count decisions in one function, excluding nested bodies."""
     score = 1
-    for node in _scope(func):
+    for node in scope(func):
         if isinstance(node, n.If):
             score += len(node.conds)
         elif isinstance(node, n.IfExpr):
@@ -245,89 +219,65 @@ def complexity(func: n.Function) -> int:
     return score
 
 
-def _global_name(expr: n.Node, changed: set[str]) -> str | None:
-    expr = n.strip_parens(expr)
-    if isinstance(expr, n.Name) and expr.binding is None and expr.name not in changed:
-        return expr.name
-    return None
-
-
-def changed_globals(chunk: ParsedChunk) -> set[str]:
-    """Conservatively skip built-ins written anywhere in this file."""
-    changed = set()
-    for kind in (n.Assign, n.CompoundAssign, n.FunctionStat):
-        for stat in chunk.all(kind):
-            targets = stat.targets if kind is n.Assign else (stat.target,)
-            for target in targets:
-                if isinstance(target, n.Name) and target.binding is None:
-                    changed.add(target.name)
-    return changed
-
-
-def _resolve(expr: n.Node) -> n.Node:
-    """Follow short, immutable local alias chains. Stop on reassignment."""
-    for _ in range(16):
-        expr = n.strip_parens(expr)
-        if not isinstance(expr, n.Name):
-            break
-        local = expr.binding
-        if local is None or not local.constant or local.init is None:
-            break
-        expr = local.init
-    return expr
-
-
-def _run_service(expr: n.Node, changed: set[str]) -> bool:
-    receiver = _resolve(expr)
-    if isinstance(receiver, n.Member):
-        return receiver.name == "RunService" and _global_name(receiver.object, changed) == "game"
-    if not isinstance(receiver, n.MethodCall) or receiver.name != "GetService" or len(receiver.args) != 1:
-        return False
-    key = _resolve(receiver.args[0])
-    return (
-        isinstance(key, n.String)
-        and key.value == "RunService"
-        and _global_name(receiver.object, changed) == "game"
-    )
-
-
-def _callbacks(chunk: ParsedChunk, changed: set[str]) -> dict[n.Function, bool]:
+def _callbacks(chunk: ParsedChunk, changed: set[str], functions: Functions) -> dict[n.Function, bool]:
     """Map known frame callbacks to whether any registration is render-bound."""
     frames = {}
     for call in chunk.all(n.MethodCall):
-        if call.name in _CONNECT and len(call.args) == 1:
-            event = _resolve(call.object)
+        if call.name in CONNECT and len(call.args) == 1:
+            event = resolve(call.object)
             if not isinstance(event, n.Member) or event.name not in _FRAME:
                 continue
-            if not _run_service(event.object, changed):
+            if service(event.object, changed) != "RunService":
                 continue
             render = event.name in _RENDER
-        elif call.name == "BindToRenderStep" and len(call.args) == 3 and _run_service(call.object, changed):
+        elif (
+            call.name == "BindToRenderStep"
+            and len(call.args) == 3
+            and service(call.object, changed) == "RunService"
+        ):
             render = True
         else:
             continue
-        func = _resolve(call.args[-1])
-        if isinstance(func, n.Function):
+        func = functions.find(call.args[-1])
+        if func is not None:
             frames[func] = render or frames.get(func, False)
     return frames
 
 
 def _in_repeating_loop(call: n.Call) -> bool:
-    """Ignore one-off for-loop setup and queues declared inside the loop."""
+    """Ignore one-off for-loop setup, queues declared inside the loop and bounded trimming."""
     if len(call.args) != 2:
         return False
     queue, index = map(n.strip_parens, call.args)
-    if not isinstance(queue, n.Name) or not isinstance(index, n.Number) or index.text != "1":
+    key = place(queue)
+    if key is None or not isinstance(index, n.Number) or index.text != "1":
         return False
+    root = queue
+    while not isinstance(root, n.Name):
+        root = n.strip_parens(root.object)
     child = call
     for ancestor in call.ancestors():
         if isinstance(ancestor, n.Function):
             break
+        if isinstance(ancestor, n.If) and child in ancestor.blocks and _trims(ancestor.conds, key):
+            return False
+        if isinstance(ancestor, n.While) and child is ancestor.body and _trims([ancestor.cond], key):
+            return False
         if isinstance(ancestor, n.LOOPS):
             if isinstance(ancestor, (n.While, n.Repeat)) or child is ancestor.body:
-                binding = queue.binding
+                binding = root.binding
                 return binding is None or binding.decl.offset < ancestor.offset
         child = ancestor
+    return False
+
+
+def _trims(conds: list[n.Node], key: tuple) -> bool:
+    """``#list > limit`` keeps a list bounded, it does not drain it."""
+    for cond in map(n.strip_parens, conds):
+        if isinstance(cond, n.Binary) and cond.op in {">", ">="}:
+            size, limit = n.strip_parens(cond.left), n.strip_parens(cond.right)
+            if isinstance(size, n.Unary) and size.op == "#" and place(size.operand) == key:
+                return not (isinstance(limit, n.Number) and limit.text in {"0", "1"})
     return False
 
 
@@ -352,62 +302,43 @@ def _duplicate_keys(table: n.Table, source: str) -> Iterator[n.TableItem]:
         seen.add(value)
 
 
-def _same_place(a: n.Node, b: n.Node) -> bool:
-    if isinstance(a, n.Name) and isinstance(b, n.Name):
-        return a.name == b.name and a.binding is b.binding
-    if isinstance(a, n.Member) and isinstance(b, n.Member):
-        return a.name == b.name and _same_place(a.object, b.object)
-    return False
+def _new_object(expr: n.Node, changed: set[str]) -> bool:
+    """True for a signal on an instance created in the same place it is connected."""
+    while isinstance(expr, (n.Member, n.MethodCall)):
+        if isinstance(expr, n.MethodCall) and expr.name == "Clone":
+            return True
+        expr = resolve(expr.object)
+    return is_instance_new(expr, changed)
 
 
-def _fills_cache(node: n.Node) -> bool:
-    """True inside ``if x == nil then ... x = ... end``, which runs once per cached value."""
-    child = node
-    for parent in node.ancestors():
-        if isinstance(parent, n.Function):
-            return False
-        if (
-            isinstance(parent, n.If)
-            and child in parent.blocks
-            and parent.blocks.index(child) < len(parent.conds)
-        ):
-            cond = n.strip_parens(parent.conds[parent.blocks.index(child)])
-            cached = None
-            if isinstance(cond, n.Unary) and cond.op == "not":
-                cached = n.strip_parens(cond.operand)
-            elif isinstance(cond, n.Binary) and cond.op == "==":
-                sides = [n.strip_parens(cond.left), n.strip_parens(cond.right)]
-                empty = [isinstance(side, n.Constant) and side.value == "nil" for side in sides]
-                if any(empty):
-                    cached = sides[empty.index(False)] if False in empty else None
-            if cached is not None and any(
-                isinstance(stat, n.Assign) and any(_same_place(cached, target) for target in stat.targets)
-                for stat in child.body
-            ):
-                return True
-        child = parent
-    return False
-
-
-def _frame_issues(func: n.Function, render: bool, changed: set[str]) -> Iterator[tuple[str, n.Node]]:
-    for call in reach(func):
-        if not isinstance(call, (n.MethodCall, n.Call)) or _fills_cache(call):
-            continue
+def _frame_issues(
+    func: n.Function, render: bool, changed: set[str], guards: Guards
+) -> Iterator[tuple[str, n.Node]]:
+    for call in scope(func):
+        found = None
         if isinstance(call, n.MethodCall):
             if call.name == "GetDescendants" and not call.args:
-                yield "RA101", call
-            elif call.name in _CONNECT and len(call.args) == 1 and isinstance(call.parent, n.CallStat):
-                yield "RA201", call
+                found = "RA101"
+            elif call.name in CONNECT and len(call.args) == 1 and discarded(call):
+                found = None if _new_object(resolve(call.object), changed) else "RA201"
             elif render and call.name == "WaitForChild" and len(call.args) in (1, 2):
-                yield "RA304", call
+                found = "RA304"
         elif isinstance(call, n.Call):
-            target = n.strip_parens(call.func)
-            if isinstance(target, n.Member):
-                namespace = _global_name(target.object, changed)
-                if namespace == "Instance" and target.name == "new" and call.args:
-                    yield "RA102", call
-                elif namespace == "task" and target.name == "wait" and render:
-                    yield "RA304", call
+            target = resolve(call.func)
+            if is_instance_new(call, changed):
+                found = "RA102"
+            elif render and isinstance(target, n.Member) and target.name == "wait":
+                found = "RA304" if global_name(target.object, changed) == "task" else None
+        if found and not guards.once(call):
+            yield found, call
+
+
+def _short_timeout(expr: n.Node) -> bool:
+    """False for values such as 9e9, which authors use to wait forever without a warning."""
+    try:
+        return isinstance(expr, n.Number) and float(expr.text.replace("_", "")) < 3600
+    except ValueError:
+        return False
 
 
 def _dereferenced(expr: n.Node) -> bool:
@@ -426,7 +357,7 @@ def _protected(node: n.Node, changed: set[str]) -> bool:
         isinstance(parent, n.Call)
         and parent.args
         and parent.args[0] is owner
-        and _global_name(parent.func, changed) in {"pcall", "xpcall"}
+        and global_name(parent.func, changed) in {"pcall", "xpcall"}
     )
 
 
@@ -436,12 +367,11 @@ def analyze(
     """Emit (rule ID, source node) pairs. Filtering belongs to the project layer."""
     if changed is None:
         changed = changed_globals(chunk)
-    reported = set()
-    for func, render in _callbacks(chunk, changed).items():
-        for issue in _frame_issues(func, render, changed):
-            if issue not in reported:  # Callbacks can share a helper.
-                reported.add(issue)
-                yield issue
+    functions, guards = Functions(chunk), Guards(changed)
+    callbacks = _callbacks(chunk, changed, functions)
+    render = set(functions.reachable(func for func, bound in callbacks.items() if bound))
+    for func in functions.reachable(callbacks):
+        yield from _frame_issues(func, func in render, changed, guards)
     if scores is None:
         scores = {func: complexity(func) for func in chunk.all(n.Function)}
     for func, score in scores.items():
@@ -454,7 +384,7 @@ def analyze(
         if (
             call.name == "WaitForChild"
             and len(call.args) == 2
-            and isinstance(n.strip_parens(call.args[1]), n.Number)
+            and _short_timeout(n.strip_parens(call.args[1]))
             and _dereferenced(call)
             and not _protected(call, changed)
         ):
@@ -465,12 +395,12 @@ def analyze(
     )
     for call in chunk.all(n.Call):
         target = n.strip_parens(call.func)
-        if not custom_env and _global_name(target, changed) in _LEGACY:
+        if not custom_env and global_name(target, changed) in _LEGACY:
             yield "RA301", call
         elif (
             isinstance(target, n.Member)
             and target.name == "remove"
-            and _global_name(target.object, changed) == "table"
+            and global_name(target.object, changed) == "table"
             and _in_repeating_loop(call)
         ):
             yield "RA103", call

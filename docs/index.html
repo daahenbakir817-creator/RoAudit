@@ -35,9 +35,9 @@ footer{padding:1.5em 0 3em;border-top:1px solid var(--line);font-size:.92rem;jus
 <section class="lead">
 <div><span class="eyebrow">ROBLOX · LUAU · 0.1.0-rc.1</span>
 <h1>What changed in your Luau project?</h1>
-<p class="intro">Find new listeners inside frame callbacks, repeated hierarchy scans and circular imports. Review the exact lines, see a possible fix and keep your code on your machine.</p>
+<p class="intro">Find listeners that pile up, remotes that trust the client, unprotected data store calls and circular imports. Review the exact lines, see a possible fix and keep your code on your machine.</p>
 <div class="start"><a href="example/report.html">Explore a real report →</a><a href="example/report.md">Read the summary</a></div></div>
-<a href="example/report.html"><img class="preview" src="images/report-1440.png" width="1440" style="height:auto" alt="Open the Harbor report with ten findings in seven files"></a>
+<a href="example/report.html"><img class="preview" src="images/report-1440.png" width="1440" style="height:auto" alt="Open the Harbor report with sixteen findings in ten files"></a>
 </section>
 <ol><li><b>01</b><strong>Start where you are</strong><p>Save a JSON scan on your main branch. Bring the same settings to your next review.</p></li>
 <li><b>02</b><strong>Filter for new findings</strong><p>Check severity, confidence and effort. Open a row to see when the advice applies.</p></li>
@@ -45,9 +45,9 @@ footer{padding:1.5em 0 3em;border-top:1px solid var(--line);font-size:.92rem;jus
 <section id="start"><h2>Try Harbor from the source folder</h2>
 <p>Use Python 3.11 or newer from the extracted repository. No project configuration or package installation is required.</p>
 <pre><code>cd src
-python -m roaudit scan ../examples/Harbor --project ../examples/Harbor/default.project.json --html ../report.html
+python -m roaudit scan ../examples/Harbor --html ../report.html
 cd ..</code></pre>
-<p>Open report.html locally. Harbor deliberately includes ten findings. Use it for review only. For the Windows desktop package, see START.txt in the portable distribution.</p>
+<p>Open report.html locally. Harbor deliberately includes sixteen findings. Use it for review only. For the Windows desktop package, see START.txt in the portable distribution.</p>
 <p>Keep reports private. They identify relative file paths and project structure. For configuration and known limits, read the repository README and rule reference.</p></section>
 </main><footer><span>RoAudit · MIT · Independent community tooling</span><a href="example/report.json">Explore the JSON format</a></footer>
 </body></html>

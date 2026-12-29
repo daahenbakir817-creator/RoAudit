@@ -302,7 +302,7 @@
       "severity": "warning"
     },
     "RA202": {
-      "after": "players.PlayerAdded:Connect(function(player)\n    local connection = run.Heartbeat:Connect(function()\n        update(player)\n    end)\n    player.Destroying:Once(function()\n        connection:Disconnect()\n    end)\nend)",
+      "after": "players.PlayerAdded:Connect(function(player)\n    listeners[player] = run.Heartbeat:Connect(function()\n        update(player)\n    end)\nend)\nplayers.PlayerRemoving:Connect(function(player)\n    listeners[player]:Disconnect()\n    listeners[player] = nil\nend)",
       "before": "players.PlayerAdded:Connect(function(player)\n    run.Heartbeat:Connect(function()\n        update(player)\n    end)\nend)",
       "category": "Resources",
       "confidence": "medium",
@@ -479,7 +479,7 @@
       "effort": "small",
       "explanation": "A client can send any value of any type. Acting on it directly can let one player destroy objects or set their own currency.",
       "fix": "Check the type, range and ownership on the server before using the value. For amounts, also reject NaN, or look the amount up on the server instead.",
-      "limitation": "Only direct writes and destructive calls inside the handler are checked. Any comparison, condition or function call that receives the value counts as a check.",
+      "limitation": "Only writes and destructive calls inside the handler are checked. A comparison, lookup or function call that receives the value counts as a check. Handlers that test a permission are skipped.",
       "name": "Unchecked value from a client",
       "severity": "warning"
     }

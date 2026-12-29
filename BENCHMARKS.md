@@ -1,43 +1,45 @@
 # Field validation · 0.1.0-rc.1
 
-Measured on 29 December 2026 on a shared Windows 11 x64 workstation using CPython 3.13.17. Each row is **one** timed local scan in a fresh process. Times include discovery, reading, parsing, rules and graph computation. They exclude interpreter startup, report serialization and network time. Peak working set includes Python. File caches and concurrent workloads varied. These are observations, unsuitable for ranking tools or predicting game performance.
+Measured on 29 December 2026 on a shared Windows 11 x64 computer with CPython 3.13.17. Each row is one scan in a fresh process with default settings and no Rojo project. Times exclude interpreter startup and report writing. Treat them as single observations, not a benchmark against other tools.
 
-| Public checkout at exact commit | License observed | Files | Lines | Seconds | Peak MiB | Links / unresolved | Findings by rule |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| [Sleitnick/Knit](https://github.com/Sleitnick/Knit/tree/bb1ecf3dea69ca89147b9abe802a8c14399cb5e5) | MIT | 6 | 1,017 | 0.2144 | 23.8 | 2 / 10 | None |
-| [evaera/Cmdr](https://github.com/evaera/Cmdr/tree/ba4f0ffed0c3a0c90932f8e541cd362160bffd81) | MIT | 86 | 7,258 | 1.6719 | 26.5 | 16 / 16 | RA103 × 1, RA302 × 5 |
-| [matter-ecs/matter](https://github.com/matter-ecs/matter/tree/f31981ba5dbc481f637c08e9fa3765419d566501) | MIT | 68 | 8,643 | 1.6559 | 26.2 | 73 / 43 | RA302 × 6 |
-| [Epix-Incorporated/Adonis](https://github.com/Epix-Incorporated/Adonis/tree/a19a75724eb0046015fc95260c5cbd9869f4e6e5) | MIT | 194 | 72,437 | 7.4580 | 41.5 | 27 / 86 | RA101 × 3, RA301 × 1, RA302 × 129, RA305 × 1 |
-| [1ForeverHD/TopbarPlus](https://github.com/1ForeverHD/TopbarPlus/tree/664958f0c74b9932bf50a866f245ebdb25c61f1a) | MPL 2.0 plus credit notice | 19 | 5,378 | 0.5468 | 25.8 | 29 / 13 | RA302 × 4 |
-| [MadStudioRoblox/ProfileStore](https://github.com/MadStudioRoblox/ProfileStore/tree/45c9847cbcf1fc260369c50eb335aba7c35aecdd) | Apache 2.0 | 2 | 3,014 | 0.1369 | 26.3 | 0 / 1 | RA103 × 2, RA301 × 2, RA302 × 7 |
-| [Kampfkarren/zombie-strike](https://github.com/Kampfkarren/zombie-strike/tree/9a3497e49a02a15cc2875f96e85469308792ed9a) | MPL 2.0 | 500 | 45,605 | 5.8665 | 28.1 | 147 / 1,325 | RA103 × 1, RA301 × 114, RA302 × 17, RA303 × 4 |
-| [Sleitnick/RbxUtil](https://github.com/Sleitnick/RbxUtil/tree/5437776752daaeb2f6e43b23c03be2ee5af71a56) | MIT | 71 | 25,774 | 4.7082 | 91.1 | 57 / 45 | None |
+| Public project at pinned commit | License seen | Files | Lines | Seconds | Peak MiB | Findings |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| [Sleitnick/Knit](https://github.com/Sleitnick/Knit/tree/bb1ecf3dea69ca89147b9abe802a8c14399cb5e5) | MIT | 6 | 1,017 | 0.05 | 23 | none |
+| [evaera/Cmdr](https://github.com/evaera/Cmdr/tree/ba4f0ffed0c3a0c90932f8e541cd362160bffd81) | MIT | 86 | 7,258 | 0.42 | 25 | RA103 × 1, RA302 × 5 |
+| [matter-ecs/matter](https://github.com/matter-ecs/matter/tree/f31981ba5dbc481f637c08e9fa3765419d566501) | MIT | 68 | 8,643 | 0.50 | 26 | RA302 × 6 |
+| [Epix-Incorporated/Adonis](https://github.com/Epix-Incorporated/Adonis/tree/a19a75724eb0046015fc95260c5cbd9869f4e6e5) | MIT | 194 | 72,437 | 4.74 | 42 | RA101 × 3, RA301 × 1, RA302 × 129, RA309 × 2, RA403 × 17 |
+| [1ForeverHD/TopbarPlus](https://github.com/1ForeverHD/TopbarPlus/tree/664958f0c74b9932bf50a866f245ebdb25c61f1a) | MPL 2.0 plus credit notice | 19 | 5,378 | 0.34 | 25 | RA302 × 4 |
+| [MadStudioRoblox/ProfileStore](https://github.com/MadStudioRoblox/ProfileStore/tree/45c9847cbcf1fc260369c50eb335aba7c35aecdd) | Apache 2.0 | 2 | 3,014 | 0.21 | 25 | RA103 × 2, RA301 × 2, RA302 × 7 |
+| [Kampfkarren/zombie-strike](https://github.com/Kampfkarren/zombie-strike/tree/9a3497e49a02a15cc2875f96e85469308792ed9a) | MPL 2.0 | 500 | 45,605 | 3.23 | 28 | RA103 × 1, RA104 × 2, RA301 × 114, RA302 × 17, RA303 × 4, RA309 × 11, RA403 × 1 |
+| [Sleitnick/RbxUtil](https://github.com/Sleitnick/RbxUtil/tree/5437776752daaeb2f6e43b23c03be2ee5af71a56) | MIT | 71 | 25,774 | 2.96 | 91 | none |
 
-**Totals** · 946 files, 169,126 physical lines, 22.2586 seconds summed, 297 matches, 351 resolved links and 1,539 unresolved require calls. Zero crashes and zero reported parse failures in each checkout. Zero counts for any omitted rule. Resolution is limited, especially without Rojo maps. A parsed file can still be misinterpreted. A project with zero matches can contain defects.
+**Total:** 946 files, 169,126 lines, 12.5 seconds, 329 findings, no crashes and no rejected files.
 
-All projects were shallow Git checkouts with origin, revision and license inspected. No project code was executed, packaged or copied into fixtures. These projects have no implied endorsement or dependency relationship with RoAudit.
+As a parser check, the Luau scripts installed with Roblox Studio were scanned too: 7,645 of 7,646 files (about 1.03 million lines) were read without a syntax error. The other file exceeds the 2 MiB limit.
 
-## Review and calibration
+## Were the findings right?
 
-Knit, Cmdr and matter were used for initial calibration. Adonis, TopbarPlus, ProfileStore and zombie-strike were reserved for the first evaluation. That evaluation exposed two uncertain patterns in Adonis. Before narrowing the rules, 17 sampled scheduler calls in environment-changing files could not be tied confidently to the standard library. One timed lookup was inside an explicitly protected call. The original Adonis counts were 50 RA301 and 2 RA305. Skipping direct setfenv environments and inline protected lookups removed 49 and 1 respectively. This deliberately sacrifices recall. TopbarPlus, ProfileStore and zombie-strike totals stayed the same. RbxUtil was added as an untouched follow-up set. It yielded no positive examples, so it supplies parser and stability evidence only.
+RA301 and RA302 produced 285 of the 329 findings. The other 44 were compared with the source by one reviewer:
 
-The table reports the narrowed rules. A single reviewer inspected selected locations. The unit of confirmation is the described **static pattern**, never the value of an optimization. The sample includes all RA101, RA103, RA303 and RA305, the first two RA302 per positive checkout, and every third RA301 starting with the first in each checkout in sorted report order. Function checks used token recounts excluding nested functions and manual inspection of an interpolated expression discrepancy. Those checks share the lexer and are not an independent parser oracle.
+| Rule | Reviewed | Pattern present | Note |
+| --- | ---: | ---: | --- |
+| RA101 | 3 | 3 | Character scans every physics step |
+| RA103 | 4 | 4 | Queues; usefulness depends on their length |
+| RA104 | 2 | 2 | |
+| RA303 | 4 | 4 | One is a real bug: a date occurs twice in a shop calendar, so one day's stock is lost |
+| RA309 | 13 | 13 | |
+| RA403 | 18 | 18 | Compared again as plain text |
 
-| Checkout | Confirmed matches | Confirmed false positives | Uncertain | Not reviewed |
-| --- | ---: | ---: | ---: | ---: |
-| Knit | 0 | 0 | 0 | 0 |
-| Cmdr | 3 | 0 | 0 | 3 |
-| matter | 2 | 0 | 0 | 4 |
-| Adonis | 6 | 0 | 1 | 127 |
-| TopbarPlus | 2 | 0 | 0 | 2 |
-| ProfileStore | 5 | 0 | 0 | 6 |
-| zombie-strike | 45 | 0 | 0 | 91 |
-| RbxUtil | 0 | 0 | 0 | 0 |
+Of the RA301 and RA302 findings, 52 were sampled before the latest changes and matched their description. Another 17 scheduler calls, in files that change their environment, were unclear; that case is now skipped.
 
-The unresolved judgment is a direct access after a lookup with an exceptionally long timeout. The pattern is literal, but its practical relevance is doubtful. Of 64 reviewed locations, 56 high-confidence locations matched the documented pattern. Forty of those 56 were scheduler globals. Results are clustered by project and rule, some informed tuning, and the sample is neither random nor representative. **The 95% precision target remains unverified.** Recall, developer time saved and runtime impact remain unmeasured.
+**These numbers do not establish accuracy.** The rules were narrowed using the same projects: questionable findings from earlier runs led to rule changes. "Pattern present" does not mean the change is worth making.
+
+## What was not shown
+
+- RA102, RA201, RA202, RA304 to RA308, RA401, RA402 and RA501 found nothing in these eight projects. They rest on original tests and the example project. RA202 and RA304 each matched one location in Studio's bundled scripts, and both match the description.
+- Missed problems were not counted systematically. An independent review found many, and [known limitations](KNOWN_LIMITATIONS.md) lists the remaining gaps.
+- Time saved, bugs prevented and performance gains are unknown.
 
 ## Reproduce
 
-From a trusted RoAudit environment, run `python scripts/benchmark.py PATH_TO_CHECKOUT` separately for each pinned revision. Use the defaults, without a project map. Add `--locations` only for private review. Use read-only, isolated checkouts. Count blank and comment lines and exclude a trailing phantom newline. Peak working set comes from GetProcessMemoryInfo on Windows.
-
-A separate coverage run with `include_packages = true` over the original seven checkouts parsed 1,156 files and 168,778 lines with 304 findings and no failures in 13.7623 seconds in a single process. This separate run had different cache and load conditions. Do not combine these samples.
+Check out a pinned commit outside this repository and run `python scripts/benchmark.py PATH`. Add `--locations` for private review. No project code was executed or copied, and none of these projects endorses RoAudit.

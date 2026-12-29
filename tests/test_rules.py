@@ -122,7 +122,8 @@ class FrameTests(unittest.TestCase):
     def test_ra201_ignores_saved_connections(self):
         self.assertEqual(ids(frame("button.Activated:Connect(selectItem)")), ["RA201"])
         self.assertEqual(ids(frame("signal:ConnectParallel(fn)")), ["RA201"])
-        self.assertEqual(ids(frame("local conn = signal:Connect(fn)")), [])
+        self.assertEqual(ids(frame("local conn = signal:Connect(fn)")), ["RA201"])
+        self.assertEqual(ids(frame("local conn = signal:Connect(fn) keep(conn)")), [])
         self.assertEqual(ids(frame("bag:Add(signal:Connect(fn))")), [])
         self.assertEqual(ids(frame("signal:Once(fn)")), [])
         self.assertEqual(ids("signal:Connect(fn)"), [])

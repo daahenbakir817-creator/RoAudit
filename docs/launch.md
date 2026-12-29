@@ -90,11 +90,11 @@ Attach the verified release link and a screenshot of the shipped example when po
 
 ### Roblox Developer Forum · Community Resources
 
-**RoAudit for Luau — review new findings between two local scans**
+**RoAudit for Luau: find listeners, remotes and data store calls that deserve a second look**
 
-I maintain RoAudit, a free, open-source CLI for Roblox projects stored as Lua or Luau files. We designed it for a familiar review problem. When a project has dozens of accepted warnings, how do you find the one introduced by today's change?
+I maintain RoAudit, a free, open-source CLI for Roblox projects stored as Lua or Luau files. It looks for problems that a single-line lint misses: a Heartbeat listener added for every player who joins, a remote handler that adds a client-supplied number to a currency, a data store request outside pcall, or a client script that looks inside ServerStorage.
 
-Save the first scan as JSON, edit a copy of the example and compare again. The offline HTML report gives file locations, explanations and examples. One check catches a listener connected inside a frame callback when its handle is discarded. Whether that listener actually survives depends on the owner.
+The offline HTML report gives file locations, reasons and examples. If an older project starts with many findings, save the first scan and review only what is new.
 
 The scanner reads local files. It cannot inspect a running game or predict FPS. Keep Script Analysis and your profiler in the workflow. The README includes installation, a sample project and coverage limits.
 
@@ -106,7 +106,7 @@ I'd like to hear about one warning where the advice would be wrong. A tiny inven
 
 I maintain a free local tool called RoAudit. My favorite test is to save a scan, add a queue that repeatedly removes item one, and compare. You can see the new warning without sorting through the old ones. For a tiny queue, ignoring it may be the right call.
 
-It's for projects with files on disk. Use Python or the portable Windows build. It cannot measure game performance. There's a small example and a report in the repository. If you already use Selene or luau-lsp, which part of this review would still cost you time? Please use fictional examples.
+It's for projects with files on disk. It needs Python 3.11 or newer. It cannot measure game performance. There's a small example and a report in the repository. If you already use Selene or luau-lsp, which part of this review would still cost you time? Please use fictional examples.
 
 ### GitHub Discussions · Welcome
 

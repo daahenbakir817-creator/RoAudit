@@ -32,6 +32,8 @@ class LineIndex:
     def __init__(self, source: str) -> None:
         self._starts = [0]
         self._starts.extend(m.end() for m in re.finditer(r"\n", source))
+        #: Matching braces inside interpolated strings, so nesting is scanned once.
+        self.braces: dict[int, int] = {}
 
     def locate(self, offset: int) -> tuple[int, int]:
         line = bisect.bisect_right(self._starts, offset)
@@ -55,26 +57,32 @@ _TOKEN = re.compile(
 )
 
 
-def _interp_end(source: str, start: int) -> int:
+_INTERP_SPECIAL = re.compile(r"[\\`{]")
+
+
+def _interp_end(source: str, start: int, braces: dict[int, int]) -> int:
     """Return the offset just past the interpolated string opening at start."""
     i = start + 1
-    size = len(source)
-    while i < size:
-        ch = source[i]
-        if ch == "\\":
+    while match := _INTERP_SPECIAL.search(source, i):
+        i = match.start()
+        if source[i] == "\\":
             i += 2
-        elif ch == "`":
+        elif source[i] == "`":
             return i + 1
-        elif ch == "{":
-            i = _brace_end(source, i)
+        else:
+            i = _brace_end(source, i, braces)
             if i < 0:
                 return -1
-        else:
-            i += 1
     return -1
 
 
-def _brace_end(source: str, start: int) -> int:
+def _brace_end(source: str, start: int, braces: dict[int, int]) -> int:
+    if start not in braces:
+        braces[start] = _find_brace_end(source, start, braces)
+    return braces[start]
+
+
+def _find_brace_end(source: str, start: int, braces: dict[int, int]) -> int:
     """Return the offset just past the ``}`` matching the ``{`` at start."""
     depth = 0
     i = start
@@ -84,7 +92,7 @@ def _brace_end(source: str, start: int) -> int:
             return -1
         kind = match.lastgroup
         if kind == "interp":
-            i = _interp_end(source, i)
+            i = _interp_end(source, i, braces)
             if i < 0:
                 return -1
             continue
@@ -147,7 +155,7 @@ def tokenize(
             pos = stop_at
             continue
         if kind == "interp":
-            stop_at = _interp_end(source, pos)
+            stop_at = _interp_end(source, pos, lines.braces)
             if stop_at < 0:
                 raise LuauSyntaxError("unterminated interpolated string", *lines.locate(pos))
             tokens.append(("interp", source[pos:stop_at], pos))

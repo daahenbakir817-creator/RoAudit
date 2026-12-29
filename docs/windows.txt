@@ -2,10 +2,10 @@ RoAudit 0.1.0-rc.1 for Windows x64
 
 Extract the entire archive. From the extracted folder in PowerShell, run
 
-.\runtime\python.exe -B -m roaudit scan examples\Harbor --project examples\Harbor\default.project.json --html report.html
+.\runtime\python.exe -B -m roaudit scan examples\Harbor --html report.html
 
-Open report.html locally. This original example deliberately contains ten
-review findings. Do not deploy it. For your own files, run
+Open report.html locally. This original example deliberately contains
+sixteen review findings. Do not deploy it. For your own files, run
 
 .\runtime\python.exe -B -m roaudit scan "path\to\project" --html review.html --json before.json
 .\runtime\python.exe -B -m roaudit scan "path\to\project" --baseline before.json --html changes.html

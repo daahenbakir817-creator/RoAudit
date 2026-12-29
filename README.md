@@ -2,74 +2,90 @@
 
 # RoAudit for Luau
 
-Find a new frame callback that traverses the whole world, a listener that gets connected every frame, or a circular import before a change lands. Save one scan as a baseline and review what changed in the next one.
+RoAudit reads the Luau files of a Roblox project and points out problems that span events, remotes, data stores and modules: a listener that piles up for every player who joins, a remote that trusts a number from the client, a client script that looks inside ServerStorage. It complements Studio's Script Analysis and [Selene](https://github.com/Kampfkarren/selene), which already cover general Luau lints.
 
-**0.1.0-rc.1** · Local CLI · Python 3.11+ or Windows x64 preview · MIT · No runtime packages, account or network required
+**0.1.0-rc.1, not yet released** · Python 3.11+ · MIT · No dependencies, account, telemetry or network access · Never runs or edits your code
 
-[View a real report](docs/images/report-1440.png) · [Rule reference](docs/rules.md) · [Configuration](docs/usage.md) · [Validation](BENCHMARKS.md) · [Known limits](KNOWN_LIMITATIONS.md)
+![Report for the example project with its findings, file coverage and filters](docs/images/report-1440.png)
 
-## First scan
+## Try it
 
-Use the extracted release or repository root. To try the CLI from source with no package installation, run the following in a terminal with Python 3.11 or newer.
-
-```sh
-cd src
-python -m roaudit scan ../examples/Harbor --project ../examples/Harbor/default.project.json --html ../report.html
-cd ..
-```
-
-Use `python3` on systems where that is your Python 3 command. Open **report.html** in a browser. The original Harbor example is a review fixture with 7 files, 10 findings and 3 resolved links. It deliberately contains faulty patterns. Keep it out of a live place.
-
-**Windows x64** · Extract the optional portable ZIP. From the extracted folder, use PowerShell.
-
-```powershell
-.\runtime\python.exe -B -m roaudit scan examples\Harbor --project examples\Harbor\default.project.json --html report.html
-```
-
-**Python installation** · In an activated virtual environment, install the downloaded wheel offline or build from a checkout. Choose one command.
-
-```sh
-python -m pip install --no-index --no-deps ./roaudit-0.1.0rc1-py3-none-any.whl
-```
+From a checkout of this repository, with Python 3.11 or newer:
 
 ```sh
 python -m pip install .
+roaudit scan examples/Harbor --html report.html
 ```
 
-The source install may fetch the pinned build backend. The wheel has no runtime dependencies. The commands below use the installed `roaudit` entry point. In the portable Windows folder use `.\runtime\python.exe -B -m roaudit` in its place. With the single-file Python archive use `python roaudit.pyz` instead.
+Open `report.html` in a browser. The bundled Harbor project contains deliberate mistakes: 10 files, 16 findings.
 
-![The Harbor scan shows the ten review locations, file counts and filters](docs/images/report-1440.png)
+Prefer one file without installing anything? Build and run a portable archive:
 
-## Review a change
+```sh
+python scripts/zipapp.py roaudit.pyz
+python roaudit.pyz scan examples/Harbor
+```
 
-Run from the root of your Roblox project. Use the same folder and options on both revisions.
+Use `python3` where that is the name of your Python 3 command.
+
+## Scan your game
+
+RoAudit works on `.lua` and `.luau` files on disk, such as a [Rojo](https://rojo.space) project. Run it from the project root:
+
+```sh
+roaudit scan .
+```
+
+It finds `default.project.json` and `roaudit.toml` by itself and tells you when it uses them. The Rojo file lets it follow `require` calls through game services and see which scripts run on the client.
+
+## What it checks
+
+| Area | Checks |
+| --- | --- |
+| Resources | [RA201](docs/rules.md#ra201) listener added every frame · [RA202](docs/rules.md#ra202) service listener added for every player or event |
+| Security | [RA501](docs/rules.md#ra501) remote handler acts on an unchecked client value |
+| Data | [RA307](docs/rules.md#ra307) data store request without error handling · [RA308](docs/rules.md#ra308) competing `ProcessReceipt` callbacks |
+| Structure | [RA401](docs/rules.md#ra401) circular `require` · [RA402](docs/rules.md#ra402) client code reading a server-only container |
+| Performance | [RA101](docs/rules.md#ra101) tree traversal every frame · [RA102](docs/rules.md#ra102) instances created every frame · [RA103](docs/rules.md#ra103) `table.remove(list, 1)` in a loop · [RA104](docs/rules.md#ra104) parent passed to `Instance.new` |
+| Roblox | [RA301](docs/rules.md#ra301) legacy `wait`, `spawn`, `delay` · [RA304](docs/rules.md#ra304) yield in a render callback · [RA305](docs/rules.md#ra305) unchecked `WaitForChild` timeout · [RA306](docs/rules.md#ra306) `InvokeClient` · [RA309](docs/rules.md#ra309) deprecated APIs |
+| Quality | [RA302](docs/rules.md#ra302) complex function · [RA303](docs/rules.md#ra303) repeated table key · [RA403](docs/rules.md#ra403) duplicated function |
+
+`roaudit rules RA202` explains one check with an example, a fix and its known limits.
+
+![An opened finding with the reason, advice and a before and after example](docs/images/guidance.png)
+
+## Adopt it in an existing project
+
+An older project may start with many findings. Save them once and review only what is new:
 
 ```sh
 roaudit scan . --json before.json
-# After editing or switching branches
-roaudit scan . --baseline before.json --new-only --html changes.html --fail-on warning
-roaudit rules RA201
+# later, or on another branch
+roaudit scan . --baseline before.json --new-only --fail-on warning
 ```
 
-With a baseline, only new findings trigger the severity gate. The interactive report retains the full comparison. Exit 0 means the scan completed within your policy, 1 means the gate fired, and 2 means the scan or input was incomplete. A scan without `--fail-on` accepts all severity levels.
+Exit code 0 means the scan passed, 1 means a finding reached `--fail-on`, and 2 means the scan was invalid or incomplete. Reports are also available as Markdown, SARIF and JSON. See the [command reference](docs/usage.md) for settings, one-line exceptions and troubleshooting.
 
-Open an item for a small example and a reason to double-check it. The **Files** view shows function complexity. **Dependencies** traces resolved imports. **Quick wins** selects high-confidence patterns with small suggested edits. [Compare two scans from the example](docs/example/comparison.html) by downloading the HTML and opening it locally.
+## GitHub Actions
 
-![Expanded connection guidance in the light theme](docs/images/guidance.png)
+The repository doubles as an action that annotates the affected lines. Replace the placeholders with the repository owner and a commit you reviewed:
 
-## What the results mean
+```yaml
+- uses: actions/checkout@v7
+- uses: OWNER/RoAudit@COMMIT
+  with:
+    path: .
+    fail-on: error
+```
 
-- **Frame work and resource use** · Recognized RunService callbacks, repeated traversal and creation, discarded listeners, render waits and queue operations.
-- **Roblox and code quality** · Timed child lookups, deprecated scheduler calls, repeated explicit keys and configurable complexity.
-- **Project structure** · Literal and instance-based imports, optional Rojo mappings and initialization cycles. Unresolved references remain visible.
-- **Adoption** · Explained one-line exceptions, per-rule overrides, JSON baselines, Markdown summaries, SARIF 2.1.0 and an offline HTML report.
+## Read this before trusting a result
 
-RoAudit reads local `.lua` and `.luau` files. It never runs project scripts or edits them. Only explicit report destinations are written. No telemetry or remote source uploads. **Reports are private project metadata.** They include relative paths, locations and module relationships. JSON and SARIF also include one-way finding fingerprints. Review reports before sharing.
+A finding shows a pattern in the code. It does not prove a leak, an exploit or a slow frame, and a clean report does not prove their absence. Confirm with Studio and the [Roblox profiling tools](https://create.roblox.com/docs/performance-optimization). On eight public projects, two broad checks (RA301 and RA302) produced most findings; the more specific checks fired rarely. The [measurements](BENCHMARKS.md) and [known limitations](KNOWN_LIMITATIONS.md) give the details.
 
-The parser covers a practical Luau subset. A finding identifies a pattern. Use Studio and profiling to validate behavior, cost and ownership. A clean report cannot establish the absence of bugs, memory retention or slow frames. See [measurements and manual checks](BENCHMARKS.md), [the test record](TEST_RESULTS.md) and [trade-offs with other tools](RESEARCH.md).
+Reports list file paths, locations and module links, so review them before sharing. They never contain your source code.
 
-## Project guide
+## Project
 
-[Command reference and troubleshooting](docs/usage.md) · [Mobile screenshot](docs/images/report-390.png) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Roadmap](ROADMAP.md) · [Release notes](CHANGELOG.md) · [License](LICENSE)
+[Rules](docs/rules.md) · [Usage](docs/usage.md) · [Architecture](ARCHITECTURE.md) · [Testing](TEST_PLAN.md) · [Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Comparison with other tools](RESEARCH.md) · [License](LICENSE)
 
-Independent community tooling. No affiliation with Roblox or the projects used for validation.
+Independent community project, not affiliated with Roblox or the projects used for validation.

@@ -30,7 +30,8 @@ def display_path(value, markdown=False):
     path = ascii(value)[1:-1] if not value.isprintable() else value
     if markdown:
         return "".join(c if c.isalnum() or c in "./-_" else f"&#{ord(c)};" for c in path)
-    return path
+    # A CI runner would read a line starting with "::" as a command.
+    return "./" + path if path.startswith("::") else path
 
 
 def detail(entry, data, markdown=False):
@@ -72,7 +73,7 @@ def github(data, only_new, prefix):
         return text.replace(":", "%3A").replace(",", "%2C") if prop else text
 
     def line(level, entry, title, message):
-        place = f"file={clean(prefix + entry['path'], True)},line={entry['line']},col={entry['column']}"
+        place = f"file={clean(display_path(prefix + entry['path']), True)},line={entry['line']},col={entry['column']}"
         return f"::{level} {place},title={clean(title, True)}::{clean(message)}"
 
     lines = [line("error", e, "RoAudit could not read this file", e["message"]) for e in data["errors"]]
@@ -94,7 +95,7 @@ def sarif(data, only_new, prefix=""):
         return [
             {
                 "physicalLocation": {
-                    "artifactLocation": {"uri": quote(prefix + f["path"])},
+                    "artifactLocation": {"uri": quote(prefix + f["path"], errors="surrogatepass")},
                     "region": {"startLine": f["line"], "startColumn": f["column"]},
                 }
             }

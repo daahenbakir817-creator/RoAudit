@@ -38,4 +38,5 @@ runs:
         if [ -n "$BASELINE" ]; then args+=(--baseline "$BASELINE" --new-only); fi
         if [ -n "$PROJECT" ]; then args+=(--project "$PROJECT"); fi
         if [ -n "$CONFIG" ]; then args+=(--config "$CONFIG"); fi
-        python -m roaudit scan "${args[@]}" -- "$SCAN_PATH"
+        # -P keeps modules in the scanned repository from being imported.
+        python -P -m roaudit scan "${args[@]}" -- "$SCAN_PATH"

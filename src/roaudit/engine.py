@@ -23,8 +23,16 @@ DEFAULT_EXCLUDES = {
     ".venv",
     "node_modules",
     "__pycache__",
+}
+#: Folders filled by Wally and pesde. Scanned only with include_packages.
+PACKAGE_FOLDERS = {
     "Packages",
     "DevPackages",
+    "ServerPackages",
+    "luau_packages",
+    "lune_packages",
+    "roblox_packages",
+    "roblox_server_packages",
 }
 LEVELS = {"info": 1, "warning": 2, "error": 3}
 MAX_BYTES = 2 * 1024 * 1024
@@ -76,7 +84,7 @@ def linked(path):
 
 def discover(root, single, ignore, packages, errors):
     result = []
-    excluded = DEFAULT_EXCLUDES - ({"Packages", "DevPackages"} if packages else set())
+    excluded = DEFAULT_EXCLUDES if packages else DEFAULT_EXCLUDES | PACKAGE_FOLDERS
     pending = [root]
     while pending:
         parent = pending.pop()
@@ -145,31 +153,32 @@ def _scan_file(root, item, report, ignored, index, limit, emit, shared):
     except OSError:
         report["errors"].append(problem(path, "Cannot read file"))
         return
-    item["parsed"] = True
-    ignored.update(suppressions(chunk, path, report["errors"]))
-    scores = {func: rules.complexity(func) for func in chunk.all(n.Function)}
-    item["complexities"] = list(scores.values())
     changed = rules.changed_globals(chunk)
-    for code, node in rules.analyze(chunk, limit, scores=scores, changed=changed):
-        # Keep a bounded, one-way anchor independent of line numbers.
-        detail = {"score": scores[node]} if code == "RA302" else {}
-        emit(
-            code,
-            path,
-            node.line,
-            node.column,
-            text[node.offset : min(node.end, node.offset + 256)],
-            **detail,
-        )
     client = roblox.is_client(path, index.by_path.get(path))
-    for code, node, subject in roblox.analyze(chunk, changed, client):
-        detail = {"subject": subject} if subject else {}
+    try:
+        scores = {func: rules.complexity(func) for func in chunk.all(n.Function)}
+        hits = [
+            (code, node, {"score": scores[node]} if code == "RA302" else {})
+            for code, node in rules.analyze(chunk, limit, scores=scores, changed=changed)
+        ]
+        hits += [
+            (code, node, {"subject": subject} if subject else {})
+            for code, node, subject in roblox.analyze(chunk, changed, client)
+        ]
+        receipts = roblox.receipts(chunk, changed)
+    except RecursionError:
+        # One extreme file must not stop the scan or hide its own coverage gap.
+        report["errors"].append(problem(path, "Code is nested too deeply to analyze"))
+        return
+    item["parsed"] = True
+    item["complexities"] = list(scores.values())
+    ignored.update(suppressions(chunk, path, report["errors"]))
+    for code, node, detail in hits:
+        # Keep a bounded, one-way anchor independent of line numbers.
         anchor = text[node.offset : min(node.end, node.offset + 256)]
         emit(code, path, node.line, node.column, anchor, **detail)
     if not index.mapped or path in index.by_path:
-        shared["receipts"].extend(
-            (path, node.line, node.column) for node in roblox.receipts(chunk, changed)
-        )
+        shared["receipts"].extend((path, node.line, node.column) for node in receipts)
     digests = dict(roblox.bodies(chunk))
     for func, key in digests.items():
         outer = {digests[p] for p in func.ancestors() if p in digests}
@@ -198,9 +207,11 @@ def _duplicates(entries, emit):
     copies = Counter(key for key, *_ in entries)
     first = {}
     for key, path, line, column, outer in entries:
-        if copies[key] < 2 or any(copies[parent] > 1 for parent in outer):
+        if copies[key] < 2:
             continue
-        if key in first:
+        if any(copies[parent] > 1 for parent in outer):
+            first.setdefault(key, (path, line))  # The enclosing copy is reported instead.
+        elif key in first:
             target, target_line = first[key]
             emit("RA403", path, line, column, key, target=target, target_line=target_line)
         else:
@@ -228,10 +239,10 @@ def scan(location, *, config=None, project=None, baseline=None, discover_files=F
         # An unsupported project was not asked for, so it must not block the scan.
         try:
             mapping = graph.mounts(found_project, root)
-            notes.append(f"Using Rojo project {found_project.name}")
+            notes.append(f"Using Rojo project {ascii(found_project.name)[1:-1]}")
         except (ValueError, OSError) as exc:
             reason = "invalid JSON" if isinstance(exc, json.JSONDecodeError) else exc
-            notes.append(f"Ignoring {found_project.name}: {reason}")
+            notes.append(f"Ignoring {ascii(found_project.name)[1:-1]}: {reason}")
     catalog = {
         code: {**rule, "severity": overrides.get(code, rule["severity"])} for code, rule in CATALOG.items()
     }

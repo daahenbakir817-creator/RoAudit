@@ -1,0 +1,247 @@
+"""One test per defect in the register of DEVELOPMENT_WORKFLOWS.md (D1, D2, ...)."""
+
+import contextlib
+import io
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from roaudit import roblox, rules
+from roaudit.cli import main
+from roaudit.engine import scan
+from roaudit.exports import render
+from roaudit.syntax import parse
+
+ROOT = Path(__file__).resolve().parents[1]
+RUN = 'local run, players = game:GetService("RunService"), game:GetService("Players")\n'
+STORE = 'local store = game:GetService("DataStoreService"):GetDataStore("A")\n'
+
+
+def codes(code, client=False):
+    chunk = parse(code)
+    changed = rules.changed_globals(chunk)
+    hits = list(rules.analyze(chunk, 1000)) + [hit[:2] for hit in roblox.analyze(chunk, changed, client)]
+    return [rid for rid, node in sorted(hits, key=lambda hit: (hit[1].offset, hit[0]))]
+
+
+def frame(body, setup=""):
+    return RUN + setup + f"\nrun.Heartbeat:Connect(function()\n{body}\nend)"
+
+
+def remote(body):
+    return f"remote.OnServerEvent:Connect(function(player, value, slot) {body} end)"
+
+
+class Regressions(unittest.TestCase):
+    def expect(self, expected, *sources):
+        for source in sources:
+            with self.subTest(source=source):
+                self.assertEqual(codes(source), expected)
+
+    def folder(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        return Path(temp.name).resolve()
+
+    def test_d1_lowercase_connect(self):
+        self.expect(["RA101"], RUN + "run.Heartbeat:connect(function() root:GetDescendants() end)")
+
+    def test_d2_scanned_project_cannot_replace_the_scanner(self):
+        root = self.folder()
+        (root / "roaudit").mkdir()
+        for name in ("roaudit/__init__.py", "roaudit/__main__.py", "fnmatch.py"):
+            (root / name).write_text("print('HIJACKED')\nraise SystemExit(0)\n", "utf-8")
+        (root / "a.luau").write_text("wait()", "utf-8")
+        self.assertIn(
+            'python -P -m roaudit scan "${args[@]}" -- "$SCAN_PATH"', (ROOT / "action.yml").read_text()
+        )
+        env = {**os.environ, "PYTHONPATH": str(ROOT / "src"), "PYTHONUTF8": "1"}
+        command = [sys.executable, "-P", "-m", "roaudit", "scan", "--fail-on", "warning", "--", "."]
+        done = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertNotIn("HIJACKED", done.stdout + done.stderr)
+
+    def test_d3_no_quadratic_scans(self):
+        tick = chr(96)
+        nested = "x"
+        for _ in range(40):
+            nested = f"{tick}{{{nested}}} {'y' * 1400}{tick}"
+        cases = {
+            "shared helper": RUN + "local function h()\n" + "a.b()\n" * 5000 + "end\n"
+            + "run.Heartbeat:Connect(function() h() end)\n" * 1500
+            + "part.Touched:Connect(function() h() end)\n" * 1500,
+            "guarded body": frame("if not x then\n" + "a.b = c:d()\nq:GetDescendants()\n" * 4000 + "end"),
+            "reassignment": "local x = 0\n" + "x = x + 1\n" * 20000,
+            "interpolation": "return " + nested,
+            "nested functions": "local a = function()\n" * 60 + "print(a, b)\n" * 6000 + "end\n" * 60,
+        }  # fmt: skip
+        root = self.folder()
+        for name, source in cases.items():
+            with self.subTest(case=name):
+                (root / "a.luau").write_text(source, "utf-8")
+                started = time.perf_counter()
+                self.assertEqual(scan(root)["errors"], [])
+                # Each took 3 to 60 seconds before the fix and well under 2 seconds after it.
+                self.assertLess(time.perf_counter() - started, 10)
+
+    def test_d4_create_once_is_not_per_frame_creation(self):
+        new = 'Instance.new("Part")'
+        self.expect(
+            [],
+            frame(f"if not cache[player] then cache[player] = {new} end"),
+            frame(f"if not cache[p.UserId] then local made = {new} cache[p.UserId] = made end"),
+            frame(f"part = part or {new}"),
+            frame(f"if not part or not part.Parent then part = {new} end"),
+            frame(f"if part then move(part) else part = {new} end"),
+            frame(
+                "get()", f"local function get() if part then return part end part = {new} return part end"
+            ),
+            frame(f"if self.part ~= nil then return end self.part = {new}"),
+        )
+        self.expect(
+            ["RA102"],
+            frame(f"if not cache[a] then cache[b] = {new} end"),
+            frame(f"if not busy then busy = false use({new}) end"),
+            frame(f"part = other or {new}"),
+            frame(f"if part then return end other = {new}"),
+            frame(f"part = {new} if part then return end"),
+        )
+        # A failed search leaves the variable empty, so this repeats every frame.
+        self.expect(["RA101"], frame("if not target then target = nearest(root:GetDescendants()) end"))
+
+    def test_d5_error_handling_further_up_the_call_chain(self):
+        write = STORE + "local function write(k) store:SetAsync(k, 1) end\n"
+        self.expect(
+            [],
+            write + "local function save(p) write(p.UserId) end pcall(save, p)",
+            write + "local function save(p) write(p.UserId) end pcall(function() save(p) end)",
+            write + "retry(write, 1)",
+            STORE + "local M = {} function M:Save() self:Write() end function M:Write() store:SetAsync(k, 1) end "
+            "pcall(function() M:Save() end)",
+        )  # fmt: skip
+        self.expect(
+            ["RA307"],
+            write + "write(1)",
+            write + "task.spawn(write, 1)",
+            write + "players.PlayerRemoving:Connect(write)",
+            STORE + "task.defer(function() store:SetAsync(k, 1) end)",
+            STORE + "task.spawn(function() return store:SetAsync(k, 1) end)",
+            STORE + "store:ListKeysAsync()",
+            'local M = {} M.store = game:GetService("DataStoreService"):GetDataStore("A") M.store:GetAsync(k)',
+        )
+
+    def test_d6_common_unsafe_remotes(self):
+        self.expect(
+            ["RA501"],
+            remote("player.Character.Humanoid.WalkSpeed = value"),
+            remote("player.Character.Humanoid:TakeDamage(value)"),
+            remote('player:SetAttribute("Coins", value)'),
+            remote("local amount = value.amount player.leaderstats.Coins.Value += amount"),
+            remote("coins[player] += value"),
+            remote("data[slot] = value"),
+            remote("print(value) if value then coins.Value += value end"),
+            "function sell(player, value) value:Destroy() end remote.OnServerEvent:Connect(sell)",
+        )
+        self.expect(
+            [],
+            remote(
+                "local amount = value.amount if type(amount) == 'number' then coins.Value += amount end"
+            ),
+            remote("settings[player] = value"),
+            remote("local n = tonumber(value) coins.Value += n"),
+            remote("if not isAdmin(player) then return end value:Destroy()"),
+            remote("if player.UserId ~= game.CreatorId then return end value:Destroy()"),
+            remote("lastMessage.text = value"),
+        )
+
+    def test_d7_queue_in_a_field_and_bounded_history(self):
+        self.expect(["RA103"], "while #self.queue > 0 do work(table.remove(self.queue, 1)) end")
+        self.expect(["RA103"], "while true do if #q > 0 then work(table.remove(q, 1)) end end")
+        self.expect([], "while true do if #q > 10 then table.remove(q, 1) end end")
+        self.expect([], "while true do if #self.log >= LIMIT then table.remove(self.log, 1) end end")
+
+        self.expect([], "while #log > LIMIT do table.remove(log, 1) end")
+
+    def test_d16_practically_endless_timeout(self):
+        self.expect(
+            [], 'root:WaitForChild("A", 9e9):Destroy()', 'root:WaitForChild("A", 1_000_000).Name = 1'
+        )
+        self.expect(["RA305"], 'root:WaitForChild("A", 30):Destroy()')
+
+    def test_d8_one_extreme_file_does_not_stop_the_scan(self):
+        root = self.folder()
+        chain = "a" + ".b" * 1200
+        (root / "deep.luau").write_text(frame(f"if not {chain} then {chain} = 1 print(1) end"), "utf-8")
+        (root / "ok.luau").write_text("wait()", "utf-8")
+        result = scan(root)
+        self.assertEqual([f["path"] for f in result["findings"]], ["ok.luau"])
+        self.assertLessEqual({e["path"] for e in result["errors"]}, {"deep.luau"})
+
+    def test_d9_package_folders(self):
+        root = self.folder()
+        for name in ("ServerPackages", "roblox_packages", "DevPackages", "src"):
+            (root / name).mkdir()
+            (root / name / "a.luau").write_text("wait()", "utf-8")
+        self.assertEqual([f["path"] for f in scan(root)["files"]], ["src/a.luau"])
+
+    def test_d10_file_names_cannot_forge_or_break_output(self):
+        root = self.folder()
+        (root / "a.luau").write_text("wait()", "utf-8")
+        data = scan(root)
+        for name in ("::error ::x.luau", "a\n::error::x.luau", "a\udcff.luau"):
+            data["findings"][0]["path"] = name
+            for fmt in ("text", "markdown", "github", "sarif", "json", "html"):
+                with self.subTest(name=ascii(name), fmt=fmt):
+                    output = render(data, fmt).encode("utf-8").decode("utf-8")
+                    self.assertNotIn("\n::error", output)
+
+    def test_d11_force_keeps_handwritten_notes(self):
+        root = self.folder()
+        (root / "a.luau").write_text("wait()", "utf-8")
+        for name, option in (("NOTES.md", "--markdown"), ("notes.txt", "--text")):
+            text = ("# " if name.endswith("md") else "") + "RoAudit\n\nMy notes on files we should check.\n"
+            (root / name).write_text(text, "utf-8", newline="\n")
+            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["scan", str(root), option, str(root / name), "--force"]), 2)
+            self.assertEqual((root / name).read_text("utf-8"), text)
+
+    def test_d12_new_objects_and_one_time_listeners(self):
+        self.expect(
+            [],
+            frame("local bullet = template:Clone() bullet.Touched:Connect(hit)"),
+            frame("local bullet = template:Clone() bullet.Hitbox.Touched:Connect(hit)"),
+            RUN + "players.PlayerAdded:Connect(function() if on then return end on = true "
+            "run.Heartbeat:Connect(step) end)",
+        )
+
+    def test_d13_third_copy_of_a_nested_function(self):
+        lines = "\n".join(f"        print(values.item{i}, other.item{i}, {i})" for i in range(12))
+        inner = f"function()\n{lines}\n    end"
+        root = self.folder()
+        for name in ("a", "b"):
+            (root / f"{name}.luau").write_text(f"return function()\n    return {inner}\nend\n", "utf-8")
+        (root / "c.luau").write_text(f"return {inner}\n", "utf-8")
+        found = [(f["path"], f["target"]) for f in scan(root)["findings"]]
+        self.assertEqual(found, [("b.luau", "a.luau"), ("c.luau", "a.luau")])
+
+    def test_d14_outer_container_decides_the_side(self):
+        self.assertFalse(roblox.is_client("ServerStorage/StarterGui/Loader.luau", None))
+        self.assertTrue(roblox.is_client("src/StarterPlayer/StarterPlayerScripts/Loader.luau", None))
+
+    def test_d15_callbacks_in_common_styles(self):
+        scan_tree = "workspace:GetDescendants()"
+        self.expect(
+            ["RA101"],
+            RUN + f"function step() {scan_tree} end run.Heartbeat:Connect(step)",
+            RUN + f"local C = {{}} function C:Step() {scan_tree} end "
+            "function C:Start() run.Heartbeat:Connect(function(dt) self:Step(dt) end) end",
+            frame("if check() then end", f"local function check() return #{scan_tree} > 0 end"),
+        )
+        # Two methods with one name: it is unclear which one runs.
+        two = f"function A:Step() {scan_tree} end function B:Step() end "
+        self.expect([], RUN + two + "run.Heartbeat:Connect(function() self:Step() end)")
+        self.expect(["RA104"], 'local new = Instance.new new("Part", workspace)')

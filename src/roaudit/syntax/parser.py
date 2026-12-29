@@ -22,10 +22,11 @@ _BLOCK_END = frozenset(("end", "else", "elseif", "until", "<eof>"))
 
 
 class ParsedChunk:
-    __slots__ = ("body", "comments", "lines", "source", "by_type")
+    __slots__ = ("body", "comments", "lines", "source", "tokens", "by_type")
 
-    def __init__(self, body: n.Block, comments: list[tuple[int, str]], lines: LineIndex, source: str) -> None:
+    def __init__(self, body: n.Block, comments: list, lines: LineIndex, source: str, tokens: list) -> None:
         self.body = body
+        self.tokens = tokens
         self.comments = comments
         self.lines = lines
         self.source = source
@@ -57,7 +58,7 @@ def parse(source: str) -> ParsedChunk:
         body = parser.chunk()
     except RecursionError:
         raise LuauSyntaxError("code is nested too deeply to analyze", 1, 1) from None
-    return ParsedChunk(body, comments, lines, source)
+    return ParsedChunk(body, comments, lines, source, tokens)
 
 
 class _Parser:
@@ -133,7 +134,12 @@ class _Parser:
         if isinstance(target, n.Name) and target.binding is not None:
             target.binding.writes.append(target)
             if not also_read:
-                target.binding.reads.remove(target)
+                # The read was recorded recently, so search from the end.
+                reads = target.binding.reads
+                position = len(reads) - 1
+                while reads[position] is not target:
+                    position -= 1
+                del reads[position]
 
     # -- statements --------------------------------------------------------------
 
@@ -463,7 +469,7 @@ class _Parser:
             if ch == "\\":
                 i += 2
             elif ch == "{":
-                close = _brace_end(self.source, i)
+                close = _brace_end(self.source, i, self.lines.braces)
                 saved = self.toks, self.pos
                 self.toks, _ = tokenize(self.source, self.lines, i + 1, close - 1)
                 self.pos = 0
