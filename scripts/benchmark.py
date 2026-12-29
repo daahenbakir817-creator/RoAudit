@@ -21,8 +21,12 @@ def peak_mib():
         return value / (1024**2 if sys.platform == "darwin" else 1024)
 
     class Counters(ctypes.Structure):
-        _fields_ = [("size", ctypes.c_uint32), ("faults", ctypes.c_uint32),
-                    ("peak", ctypes.c_size_t), ("rest", ctypes.c_size_t * 7)]
+        _fields_ = [
+            ("size", ctypes.c_uint32),
+            ("faults", ctypes.c_uint32),
+            ("peak", ctypes.c_size_t),
+            ("rest", ctypes.c_size_t * 7),
+        ]
 
     counters = Counters()
     counters.size = ctypes.sizeof(counters)

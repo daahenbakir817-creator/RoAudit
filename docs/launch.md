@@ -106,7 +106,7 @@ I'd like to hear about one warning where the advice would be wrong. A tiny inven
 
 I maintain a free local tool called RoAudit. My favorite test is to save a scan, add a queue that repeatedly removes item one, and compare. You can see the new warning without sorting through the old ones. For a tiny queue, ignoring it may be the right call.
 
-It's for projects with files on disk and needs Python. It cannot measure game performance. There's a small example and a report in the repository. If you already use Selene or luau-lsp, which part of this review would still cost you time? Please use fictional examples.
+It's for projects with files on disk. Use Python or the portable Windows build. It cannot measure game performance. There's a small example and a report in the repository. If you already use Selene or luau-lsp, which part of this review would still cost you time? Please use fictional examples.
 
 ### GitHub Discussions · Welcome
 

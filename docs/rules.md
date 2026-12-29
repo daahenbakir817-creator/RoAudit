@@ -97,6 +97,10 @@ See [RBXScriptSignal](https://create.roblox.com/docs/reference/engine/datatypes/
 
 ## RA301
 
+The check skips files containing a direct call named `setfenv`. Such calls can
+change the environment of the script or a function. Indirect calls can still
+escape detection.
+
 **Legacy scheduler call.** Roblox deprecates three scheduling globals. The
 rule recognizes direct calls in the standard Roblox environment. It skips
 locals and names assigned anywhere in the file. It cannot detect all
@@ -149,6 +153,10 @@ and [task.wait](https://create.roblox.com/docs/scripting/scheduler#taskwait).
 
 ## RA305
 
+Inline first-argument functions passed directly to the global `pcall` or
+`xpcall` are skipped. This can hide a swallowed error. Named callbacks and
+other wrappers are outside the protection check.
+
 **Unchecked WaitForChild timeout.** When a numeric timeout expires,
 [Instance:WaitForChild](https://create.roblox.com/docs/reference/engine/classes/Instance#WaitForChild)
 can return `nil`. Immediately reading a field, indexing the result or calling
@@ -178,8 +186,8 @@ Alternatively, pass one dependency in after both modules initialize.
 
 The graph resolves unambiguous scanned ModuleScripts reached through
 `script.Parent`, stable aliases, literal `WaitForChild` paths and relative
-`./` or `../` imports. With `--project`, Rojo mappings also support paths
-through `game:GetService(...)`. The cycle check excludes imports inside
+`./`, `../` or `@self/` imports. With `--project`, Rojo mappings also support paths
+through `game:GetService(...)` and `@game/`. The cycle check excludes imports inside
 functions, conditional expressions and statements, loops and the right
 side of short-circuit operators. A static edge does not establish that the
 module runs or that the inferred tree matches Studio. See

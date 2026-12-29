@@ -6,7 +6,6 @@ from roaudit.rules import RULES, analyze, complexity
 from roaudit.syntax import nodes as n
 from roaudit.syntax import parse
 
-
 RUN = 'local run = game:GetService("RunService")\n'
 
 
@@ -21,8 +20,9 @@ def ids(code, limit=15):
 
 class CatalogTests(unittest.TestCase):
     def test_metadata_contract(self):
-        fields = ("name description severity confidence explanation fix "
-                  "before after limitation category effort").split()
+        fields = (
+            "name description severity confidence explanation fix before after limitation category effort"
+        ).split()
         for rid, rule in RULES.items():
             with self.subTest(rule=rid):
                 self.assertRegex(rid, "^RA[0-9]{3}$")
@@ -42,19 +42,21 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(ids(RUN + rule["after"], limit), [])
 
     def test_strings_comments_and_type_expressions_are_inert(self):
-        code = '''
+        code = """
             -- wait()
             local source = [=[{k=1,k=2}]=]
             --[[ game.RunService.PreRender:Connect(function() task.wait() end) ]]
             local s = "spawn(run)"
             type T = typeof(delay(1, f))
-        '''
+        """
         self.assertEqual(ids(code), [])
 
 
 class FrameTests(unittest.TestCase):
     def test_ra101_service_event_and_callback_aliases(self):
-        code = RUN + """
+        code = (
+            RUN
+            + """
             local alias = run
             local signal = alias.PreSimulation
             local function draw()
@@ -64,12 +66,20 @@ class FrameTests(unittest.TestCase):
             signal:ConnectParallel(handler)
             run.PostSimulation:Connect(draw)
         """
+        )
         [(rid, node)] = analyze(parse(code))
         self.assertEqual((rid, node.line, node.column), ("RA101", 6, 25))
 
     def test_ra101_supported_signals(self):
-        for event in ("PreRender", "RenderStepped", "PreSimulation", "Stepped",
-                      "PostSimulation", "Heartbeat", "PreAnimation"):
+        for event in (
+            "PreRender",
+            "RenderStepped",
+            "PreSimulation",
+            "Stepped",
+            "PostSimulation",
+            "Heartbeat",
+            "PreAnimation",
+        ):
             with self.subTest(event=event):
                 self.assertEqual(ids(frame("root:GetDescendants()", event)), ["RA101"])
 
@@ -89,17 +99,20 @@ class FrameTests(unittest.TestCase):
                 self.assertEqual(ids(RUN + prefix + "(" + arg + ")"), [])
 
     def test_ra101_reassigned_callback(self):
-        code = RUN + """
+        code = (
+            RUN
+            + """
             local function step() root:GetDescendants() end
             step = another
             run.Heartbeat:Connect(step)
         """
+        )
         self.assertEqual(ids(code), [])
 
     def test_ra102_render_binding(self):
         code = 'game.RunService:BindToRenderStep("test", 42, function() Instance.new("Part") end)'
         self.assertEqual(ids(code), ["RA102"])
-        self.assertEqual(ids('local Instance = fake\n' + code), [])
+        self.assertEqual(ids("local Instance = fake\n" + code), [])
         self.assertEqual(ids(code.replace("game.RunService", "renderer")), [])
 
     def test_ra102_setup_or_nested_function(self):
@@ -122,11 +135,14 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(ids(frame("task.defer(function() task.wait() end)", "PreRender")), [])
 
     def test_ra304_render_and_heartbeat_shared_callback(self):
-        code = RUN + """
+        code = (
+            RUN
+            + """
             local function step() task.wait() end
             run.PreRender:Connect(step)
             run.Heartbeat:Connect(step)
         """
+        )
         self.assertEqual(ids(code), ["RA304"])
 
     def test_deep_method_chains(self):

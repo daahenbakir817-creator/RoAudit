@@ -69,6 +69,16 @@ def test_browser(browser, capture):
         assert not page.locator("img").count()
         page.get_by_text("Next", exact=True).click()
         assert page.locator(".issue").count() == 20
+        site = Path("docs/index.html").resolve()
+        for width in (320, 768, 1440):
+            page.set_viewport_size(dict(width=width, height=920))
+            page.goto(site.as_uri())
+            assert page.evaluate("document.body.scrollWidth <= innerWidth"), ("site", width)
+            assert page.evaluate("Array.from(document.images).every(i => i.naturalWidth > 0)"), issues
+            page.click("a[href='example/comparison.html']")
+            assert page.locator("#delta .new").inner_text().strip() == "1 new"
+            page.click("#delta .resolved")
+            assert page.locator(".issue").count() == 1
         assert not issues, issues
         print("Comparison, pagination, HTML isolation and offline checks OK")
 

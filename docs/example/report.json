@@ -1,0 +1,303 @@
+{
+  "compared": false,
+  "disabled": [],
+  "edges": [
+    {
+      "column": 17,
+      "eager": true,
+      "line": 5,
+      "source": "client/Beacon.client.luau",
+      "target": "shared/Palette.luau"
+    },
+    {
+      "column": 18,
+      "eager": true,
+      "line": 1,
+      "source": "shared/Berths.luau",
+      "target": "shared/Schedule.luau"
+    },
+    {
+      "column": 16,
+      "eager": true,
+      "line": 1,
+      "source": "shared/Schedule.luau",
+      "target": "shared/Berths.luau"
+    }
+  ],
+  "errors": [],
+  "files": [
+    {
+      "complexities": [
+        3,
+        1
+      ],
+      "lines": 20,
+      "parsed": true,
+      "path": "client/Beacon.client.luau"
+    },
+    {
+      "complexities": [],
+      "lines": 5,
+      "parsed": true,
+      "path": "client/Board.client.lua"
+    },
+    {
+      "complexities": [],
+      "lines": 5,
+      "parsed": true,
+      "path": "server/Queue.server.luau"
+    },
+    {
+      "complexities": [
+        3
+      ],
+      "lines": 10,
+      "parsed": true,
+      "path": "server/Tide.server.luau"
+    },
+    {
+      "complexities": [
+        1
+      ],
+      "lines": 5,
+      "parsed": true,
+      "path": "shared/Berths.luau"
+    },
+    {
+      "complexities": [],
+      "lines": 5,
+      "parsed": true,
+      "path": "shared/Palette.luau"
+    },
+    {
+      "complexities": [],
+      "lines": 2,
+      "parsed": true,
+      "path": "shared/Schedule.luau"
+    }
+  ],
+  "findings": [
+    {
+      "column": 20,
+      "fingerprint": "ee6f93e82f65d93c857e774e4bd9cef4dd90737263daf64d6ee454c74d5f3c5f",
+      "line": 8,
+      "path": "client/Beacon.client.luau",
+      "rule": "RA101",
+      "status": "current"
+    },
+    {
+      "column": 5,
+      "fingerprint": "bd9db43681c9cd654c4b39234805dc40e210b689ca3f290d5866373fdb7f4009",
+      "line": 15,
+      "path": "client/Beacon.client.luau",
+      "rule": "RA201",
+      "status": "current"
+    },
+    {
+      "column": 20,
+      "fingerprint": "f8413008d9041d301a63969d1f827268912dac4d490a01992eb9f4911c10ad66",
+      "line": 18,
+      "path": "client/Beacon.client.luau",
+      "rule": "RA304",
+      "status": "current"
+    },
+    {
+      "column": 16,
+      "fingerprint": "25a2b836a1b2a7e7294d445a1c68c36e1365fd58a00ab46fcd89fad953cdc3c7",
+      "line": 1,
+      "path": "client/Board.client.lua",
+      "rule": "RA305",
+      "status": "current"
+    },
+    {
+      "column": 5,
+      "fingerprint": "621bd5801077cefc3791da7aedf1367505c8d6fc69e6890c03730d64414d6761",
+      "line": 3,
+      "path": "client/Board.client.lua",
+      "rule": "RA301",
+      "status": "current"
+    },
+    {
+      "column": 18,
+      "fingerprint": "86c579f11594594a747f8dbc2e769a2bdcf9c012bc008b553237b1d293d63f0d",
+      "line": 1,
+      "path": "shared/Berths.luau",
+      "rule": "RA401",
+      "status": "current",
+      "target": "shared/Schedule.luau"
+    },
+    {
+      "column": 5,
+      "fingerprint": "c1aaaae420d2ed96b6dbf6f0a0ab03a02a6f63aaa12961c289629cf13cbcc4f8",
+      "line": 4,
+      "path": "shared/Palette.luau",
+      "rule": "RA303",
+      "status": "current"
+    },
+    {
+      "column": 16,
+      "fingerprint": "8e452432c663cee2dde99572c7b1e8d370fb907c1141cb252d96574adb4fb9db",
+      "line": 1,
+      "path": "shared/Schedule.luau",
+      "rule": "RA401",
+      "status": "current",
+      "target": "shared/Berths.luau"
+    },
+    {
+      "column": 18,
+      "fingerprint": "1b5ac48a0b9e04b9dfdc9f732a397114496f0d28c2ebd6f467d5b81aa1e0c5c4",
+      "line": 13,
+      "path": "client/Beacon.client.luau",
+      "rule": "RA102",
+      "status": "current"
+    },
+    {
+      "column": 21,
+      "fingerprint": "5afc14524856ddd70a0c2138dc6437c9089c778be4dc7e6ac65e060d9ff4e79d",
+      "line": 3,
+      "path": "server/Queue.server.luau",
+      "rule": "RA103",
+      "status": "current"
+    }
+  ],
+  "max_complexity": 15,
+  "project": "752233445e361277ef0a11d9b6bc933170bb56aab4aeb2c8d02db325b4ffef66",
+  "resolved": [],
+  "rules": {
+    "RA101": {
+      "after": "-- Only for a fixed tree\nlocal parts = root:GetDescendants()\nrun.Heartbeat:Connect(function()\n    update(parts)\nend)",
+      "before": "run.Heartbeat:Connect(function()\n    update(root:GetDescendants())\nend)",
+      "category": "Performance",
+      "confidence": "medium",
+      "description": "A RunService callback calls GetDescendants().",
+      "effort": "medium",
+      "explanation": "Each call builds a list of the entire subtree. Its cost can grow as your world grows.",
+      "fix": "For a fixed hierarchy, take one snapshot before connecting. For changing trees, track additions and removals or reduce the scan frequency. Profile a representative scene.",
+      "limitation": "The receiver type, tree size and existing throttling are unknown.",
+      "name": "Tree traversal in a frame callback",
+      "severity": "warning"
+    },
+    "RA102": {
+      "after": "local part = Instance.new(\"Part\")\nlocal connection = run.Heartbeat:Connect(function()\n    draw(part)\nend)\nowner.Destroying:Once(function()\n    connection:Disconnect()\n    part:Destroy()\nend)",
+      "before": "run.Heartbeat:Connect(function()\n    draw(Instance.new(\"Part\"))\nend)",
+      "category": "Performance",
+      "confidence": "medium",
+      "description": "A RunService callback calls Instance.new().",
+      "effort": "medium",
+      "explanation": "Repeated allocation and disposal can add work. Surviving instances may accumulate.",
+      "fix": "Measure instance counts first. For one persistent visual, create it once, update it and destroy it when its owner stops.",
+      "limitation": "Conditions may limit allocations. Some effects need separate instances.",
+      "name": "Instance creation in a frame callback",
+      "severity": "info"
+    },
+    "RA103": {
+      "after": "-- A fixed batch that work() does not mutate\nfor _, job in ipairs(jobs) do\n    work(job)\nend\ntable.clear(jobs)",
+      "before": "while #jobs > 0 do\n    work(table.remove(jobs, 1))\nend",
+      "category": "Performance",
+      "confidence": "medium",
+      "description": "The loop calls table.remove(list, 1) on an outer variable.",
+      "effort": "medium",
+      "explanation": "Removing the first element shifts the remaining entries. Draining a large array this way can take quadratic work.",
+      "fix": "For a fixed batch, process entries in order and clear the table once. For a live queue, track head and tail indices and release consumed references.",
+      "limitation": "Small arrays may be fine. The loop may exit early or process different tables.",
+      "name": "Front removal inside a loop",
+      "severity": "info"
+    },
+    "RA201": {
+      "after": "local handle = button.Activated:Connect(selectItem)\nowner.Destroying:Once(function()\n    handle:Disconnect()\nend)",
+      "before": "run.Heartbeat:Connect(function()\n    button.Activated:Connect(selectItem)\nend)",
+      "category": "Resources",
+      "confidence": "medium",
+      "description": "A RunService callback connects a listener and discards the connection.",
+      "effort": "small",
+      "explanation": "If the signal survives, successive callbacks may leave multiple listeners active and retain their captured values.",
+      "fix": "For a persistent signal, connect once outside the frame loop. Keep the handle and disconnect it when the owner stops.",
+      "limitation": "Custom signals and short-lived owners can clean up automatically. Verify the listener lifetime before changing it.",
+      "name": "Discarded connection in a frame callback",
+      "severity": "warning"
+    },
+    "RA301": {
+      "after": "task.wait(1)\ntask.defer(refresh)\ntask.delay(2, stop)",
+      "before": "wait(1)\nspawn(refresh)\ndelay(2, stop)",
+      "category": "Roblox",
+      "confidence": "high",
+      "description": "The script calls the global wait, spawn or delay function.",
+      "effort": "small",
+      "explanation": "Roblox deprecates these scheduling globals. The task library offers more explicit control over when work resumes.",
+      "fix": "Consider task.wait, task.defer for deferred spawn, or task.delay. Check timing, callback arguments and return values before migrating. task.spawn resumes immediately.",
+      "limitation": "Direct setfenv calls disable this check for that file. Indirect replacements can still change globals.",
+      "name": "Legacy scheduler call",
+      "severity": "warning"
+    },
+    "RA302": {
+      "after": "local scores = {gold = 3, silver = 2}\nlocal function points(rank)\n    return scores[rank] or 0\nend",
+      "before": "-- Example with a low limit\nlocal function points(rank)\n    if rank == \"gold\" then return 3 end\n    if rank == \"silver\" then return 2 end\n    return 0\nend",
+      "category": "Quality",
+      "confidence": "high",
+      "description": "The function's decision count exceeds the configured complexity threshold.",
+      "effort": "large",
+      "explanation": "The score starts at one and adds a point per condition, loop and short-circuit operator. More branches can make behavior harder to test.",
+      "fix": "Test the branches, then extract coherent decisions into small functions. For repeated equality checks over fixed keys, consider a lookup table.",
+      "limitation": "The count is structural. A clear dispatcher can score highly. Nested functions are scored separately.",
+      "name": "Function above complexity limit",
+      "severity": "info"
+    },
+    "RA303": {
+      "after": "local speed = {walk = 8, run = 16}",
+      "before": "local speed = {walk = 8, [\"walk\"] = 16}",
+      "category": "Quality",
+      "confidence": "high",
+      "description": "The same explicit key occurs more than once in one table constructor.",
+      "effort": "small",
+      "explanation": "Only one value can survive for this key. An entry may silently disappear.",
+      "fix": "Check which value was intended. Remove the duplicate or give distinct fields different keys. Preserve any necessary side effects.",
+      "limitation": "Checks plain strings, identifiers, booleans and simple decimal integers. Computed keys and implicit array indices are excluded.",
+      "name": "Repeated literal table key",
+      "severity": "warning"
+    },
+    "RA304": {
+      "after": "local marker = root:WaitForChild(\"Marker\", 5)\nif marker then\n    run.PreRender:Connect(function()\n        if marker.Parent == root then draw(marker) end\n    end)\nend",
+      "before": "run.PreRender:Connect(function()\n    draw(root:WaitForChild(\"Marker\"))\nend)",
+      "category": "Roblox",
+      "confidence": "medium",
+      "description": "A render callback uses task.wait or WaitForChild.",
+      "effort": "medium",
+      "explanation": "A suspended callback can resume with stale frame state while subsequent updates are already running.",
+      "fix": "Resolve dependencies before binding. Handle timeouts and streamed-out instances. Use elapsed frame time to schedule work instead of sleeping in the callback.",
+      "limitation": "A present child returns immediately. The receiver can also be a custom object.",
+      "name": "Possible yield in a render callback",
+      "severity": "warning"
+    },
+    "RA305": {
+      "after": "local marker = root:WaitForChild(\"Marker\", 5)\nif marker then\n    marker:Destroy()\nend",
+      "before": "root:WaitForChild(\"Marker\", 5):Destroy()",
+      "category": "Roblox",
+      "confidence": "medium",
+      "description": "Code immediately accesses the result of WaitForChild with a numeric timeout.",
+      "effort": "small",
+      "explanation": "If the child does not arrive in time, Roblox returns nil. Indexing that result or calling a method on it can stop this thread.",
+      "fix": "Store the result and handle a missing child explicitly. Decide whether to retry, load a fallback or skip this update.",
+      "limitation": "Only direct accesses with literal numeric timeouts are checked. The child may already exist. Direct inline pcall and xpcall callbacks are excluded.",
+      "name": "Unchecked WaitForChild timeout",
+      "severity": "warning"
+    },
+    "RA401": {
+      "after": "-- Inventory and Prices both import Catalog\n-- Catalog imports neither",
+      "before": "-- Inventory imports Prices\n-- Prices imports Inventory",
+      "category": "Structure",
+      "confidence": "medium",
+      "description": "An initialization-time require participates in a static cycle.",
+      "effort": "medium",
+      "explanation": "If both modules initialize through these imports, one may try to load a module still initializing. Inspect the module links.",
+      "fix": "Extract shared definitions into an independent module or inject a dependency after initialization.",
+      "limitation": "Static paths approximate the instance tree. Conditional and deferred loads are excluded. Execution is not proven.",
+      "name": "Circular module dependency",
+      "severity": "warning"
+    }
+  },
+  "schema": 1,
+  "suppressed": 0,
+  "unresolved": 0,
+  "unverified": [],
+  "version": "0.1.0rc1"
+}

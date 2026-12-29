@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aeMge16skF5tDi9/NUWFS7dYeCvoMP09uIIfMidRgLc='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project report · RoAudit</title>
+  <style>* { box-sizing: border-box }
+:root {
+  color-scheme: dark;
+  --bg: #0c1119;
+  --panel: #121b26;
+  --hover: #192634;
+  --bar: #101721;
+  --raised: #1c2938;
+  --line: #293747;
+  --outline: #46596f;
+  --ink: #edf3fa;
+  --subtle: #c1ccda;
+  --muted: #9daec2;
+  --error: #ff8c90;
+  --warning: #fac36a;
+  --info: #85baff;
+  --accent: #61e2c6;
+  --chart: #669dfa;
+  --mark: #123b38;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --radius: 14px;
+}
+:root[data-theme=light] {
+  color-scheme: light;
+  --bg: #f5f7fa;
+  --panel: #fff;
+  --hover: #eff5fc;
+  --bar: #fbfcfe;
+  --raised: #e6ecf4;
+  --line: #d7dfea;
+  --outline: #8190a3;
+  --ink: #101d2e;
+  --subtle: #33475e;
+  --muted: #536780;
+  --error: #bd313a;
+  --warning: #925100;
+  --info: #225ebd;
+  --accent: #007260;
+  --chart: #3879db;
+  --mark: #d5f7f0;
+}
+[hidden] { display: none !important }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 0.9375rem/1.5 "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+button, input, select {
+  color: inherit;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font: inherit;
+}
+button, summary, select { cursor: pointer }
+button:disabled { cursor: default }
+button:not(:disabled):hover, summary:hover { color: var(--accent) }
+button:focus-visible, summary:focus-visible, select:focus-visible, a:focus-visible, #query:focus-within {
+  outline: 3px solid var(--chart);
+  outline-offset: 2px;
+}
+button, .button, .brand, .local, #query, .badge, #delta, .module summary, .targets li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+code, pre, .location, .hot { font-family: var(--mono) }
+code, bdi { overflow-wrap: anywhere }
+h1, h2, h3, p, pre { margin: 0 }
+h1 { font-weight: 500; font-size: 1rem; border-left: 1px solid var(--outline); padding-left: 20px; color: var(--subtle) }
+h2 { font-size: .9375rem; letter-spacing: -.015em; font-weight: 600 }
+h3 { font-size: .9375rem; margin-bottom: 4px }
+p { color: var(--subtle) }
+.skip, .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.skip:focus {
+  background: var(--panel);
+  color: var(--accent);
+  padding: 6px 12px;
+  margin: 5px;
+  width: auto;
+  height: auto;
+  clip-path: none;
+}
+.wrap { width: min(1190px, 92%); margin: 0 auto }
+header { background: var(--bar); border-bottom: 1px solid var(--line) }
+.top { display: flex; align-items: center; gap: 20px; min-height: 74px }
+.brand { gap: 10px; font-size: 1.5rem; font-weight: 700; letter-spacing: -.045em }
+.brand svg { width: 36px; height: 36px }
+.space { flex: 1 }
+.local, footer { font-size: .8125rem; color: var(--muted) }
+.local .icon { width: 16px; height: 16px }
+.button, #query, select {
+  justify-content: center;
+  font-size: .875rem;
+  padding: 0 12px;
+  min-height: 40px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.button:hover:not(:disabled), select:hover { border-color: var(--accent) }
+.button:disabled { opacity: .65 }
+.button[aria-pressed=true] { border-color: var(--accent); background: var(--mark); color: var(--accent) }
+#theme { min-width: 90px; min-height: 36px }
+#theme .icon { color: var(--warning) }
+#errors {
+  margin-top: 20px;
+  padding: 12px 18px;
+  border-radius: 10px;
+  border: 1px solid var(--warning);
+  overflow-wrap: anywhere;
+}
+#errorTitle { color: var(--warning); font-weight: 600 }
+#errorList { max-height: 240px; overflow: auto; padding-left: 24px }
+.overview {
+  margin: 28px 0 18px;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1.17fr;
+  align-items: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 26px 0;
+  border-radius: var(--radius);
+}
+.overview > div { min-width: 0; padding: 0 clamp(20px, 2.4vw, 36px) }
+.overview > div + div { border-left: 1px solid var(--line) }
+.distribution { display: flex; gap: clamp(16px, 2vw, 30px); align-items: center }
+.ring {
+  width: 126px;
+  height: 126px;
+  padding: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--raised);
+}
+.ring div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border-radius: inherit;
+  width: 100%;
+  height: 100%;
+  color: var(--subtle);
+  font-size: .8125rem;
+  background: var(--panel);
+}
+#total, #parsed {
+  color: var(--ink);
+  letter-spacing: -.05em;
+  font-size: 2.125rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+#total { font-variant-numeric: proportional-nums }
+#severities { flex: 1 }
+#severities button {
+  width: 100%;
+  min-height: 34px;
+  font-size: .875rem;
+  color: var(--subtle);
+  border-radius: 4px;
+}
+#severities button:not(:disabled):hover, .hot:hover { background-color: var(--hover) }
+#severities strong { margin-left: auto; color: var(--ink); font-size: .9375rem }
+.error { --tint: var(--error) }
+.warning { --tint: var(--warning) }
+.info { --tint: var(--info) }
+#severities .icon { color: var(--tint) }
+.tally { margin-top: 10px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap }
+#fileCount, #size, #most { color: var(--muted); font-size: .875rem }
+.track { display: block; height: 6px; border-radius: 3px; background: var(--raised) }
+.track span { display: block; height: 100%; background: var(--chart); border-radius: inherit }
+.coverage .track { margin: 10px 0 }
+#coverageBar { background: var(--accent) }
+#most { min-height: 90px; margin-top: 8px }
+.hot {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) 1fr 2ch;
+  gap: 16px;
+  width: 100%;
+  color: var(--subtle);
+  text-align: left;
+  min-height: 30px;
+  font-size: .8125rem;
+}
+.truncate { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.hot strong { font-family: "Segoe UI", Helvetica, Arial, sans-serif; text-align: right; color: var(--ink) }
+#delta {
+  display: flex;
+  gap: 22px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  font-size: .875rem;
+}
+#delta button { min-height: 32px }
+#delta button:hover { text-decoration: underline }
+.new { color: var(--info) }
+.resolved, #reset, .jump { color: var(--accent) }
+.unchanged { color: var(--subtle) }
+.caution { color: var(--warning) }
+#results { outline: none; scroll-margin-top: 10px }
+#views { display: flex; gap: 32px; border-bottom: 1px solid var(--line) }
+.tab {
+  color: var(--muted);
+  min-height: 54px;
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
+  margin-bottom: -1px;
+}
+.tab[aria-current] { border-color: var(--accent); color: var(--accent) }
+.tab span {
+  padding: 2px 7px;
+  font-size: .75rem;
+  border-radius: 6px;
+  background: var(--raised);
+}
+.tab[aria-current] span, .rule small.resolved { background: var(--mark) }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 12px }
+#query { flex: 1 1 220px; min-width: 0; gap: 10px; color: var(--muted) }
+#search { min-width: 0; width: 100%; color: var(--ink); outline: none }
+#search::placeholder { opacity: 1; color: var(--muted) }
+#quick .icon { color: var(--accent) }
+.meta, #pagination, footer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px }
+.meta { min-height: 28px; margin-bottom: 8px }
+#summary, #reset { font-size: .8125rem; overflow-wrap: anywhere }
+#summary { color: var(--muted) }
+#reset { text-decoration: underline; min-height: 28px; margin-left: auto }
+#list { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel) }
+#list > :first-child { border-radius: var(--radius) var(--radius) 0 0 }
+#list > :last-child, .issue:last-child:not([open]) summary, .module:last-child:not([open]) summary {
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+#list > * + * { border-top: 1px solid var(--line) }
+.grid {
+  display: grid;
+  grid-template-columns: 18px 102px minmax(0, 1.22fr) minmax(0, 1fr) 106px 74px;
+  gap: 14px;
+  padding: 16px 21px;
+  align-items: center;
+}
+.labels {
+  color: var(--muted);
+  background: var(--bar);
+  font-weight: 600;
+  font-size: .75rem;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+#list summary { list-style: none }
+#list summary::-webkit-details-marker { display: none }
+#list summary:hover, #list details[open] summary, .file:hover { background: var(--hover) }
+.chevron { display: flex; color: var(--muted) }
+[open] .chevron { transform: rotate(90deg); color: var(--accent) }
+.badge {
+  justify-self: start;
+  border-radius: 6px;
+  padding: 4px 8px;
+  gap: 6px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--tint) 10%, transparent);
+  color: var(--tint);
+  font-size: .8125rem;
+}
+.badge .icon { width: 16px; height: 16px }
+.issueLabel { display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere }
+.issueName { font-weight: 600; line-height: 1.35 }
+.rule { font-size: .8125rem; color: var(--muted) }
+.rule code { color: var(--subtle); font-size: .8125rem }
+.rule small { margin-left: 8px; padding: 2px 6px; border-radius: 5px; background: var(--raised); font-weight: 600 }
+.location { color: var(--subtle); font-size: .84375rem; overflow-wrap: anywhere }
+.location strong { color: var(--info); font-weight: 500; white-space: nowrap }
+.confidence, .effort, .metric, .file, #pagination { color: var(--subtle); font-size: .875rem }
+.guidance {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  gap: 40px;
+  padding: 24px 28px 28px 52px;
+  border-top: 1px solid var(--line);
+  font-size: .90625rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.reason p + h3 { margin-top: 14px }
+.examples { display: flex; flex-direction: column; gap: 14px }
+.example { background: var(--bg); border: 1px solid var(--line); border-radius: 8px }
+.example strong { display: block; font-size: .8125rem; padding: 9px 14px; border-bottom: 1px solid var(--line); color: var(--muted) }
+.example:last-child strong { color: var(--accent) }
+pre { font-size: .84375rem; white-space: pre-wrap; tab-size: 2; padding: 14px }
+.files .grid { grid-template-columns: minmax(0, 1fr) 90px 110px 90px 85px }
+#complexity {
+  display: grid;
+  grid-template-columns: auto repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: 24px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin-bottom: 10px;
+  background: var(--panel);
+  font-size: .84375rem;
+}
+.bin { display: flex; align-items: center; gap: 10px; color: var(--subtle) }
+.bin .track { flex: 1 }
+.timing { margin-left: auto; font-size: .8125rem; color: var(--muted); white-space: nowrap }
+.jump { gap: 3px; min-height: 32px; justify-self: start; font-weight: 600 }
+.jump .icon { width: 14px }
+.module summary { display: flex; padding: 18px 22px; gap: 14px }
+.module .metric { margin-left: auto; white-space: nowrap }
+.targets { list-style: none; margin: 12px 20px 20px 31px; padding: 0 }
+.targets li { display: flex; position: relative; padding: 6px 0 6px 28px; gap: 14px }
+.targets li::before, .targets li::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 22px;
+  border-left: 1px solid var(--outline);
+}
+.targets li::before { top: 0; height: 50%; border-bottom: 1px solid var(--outline); border-bottom-left-radius: 6px }
+.targets li:not(:last-child)::after { bottom: 0; height: 50% }
+.targets .icon { margin-left: -17px; color: var(--accent) }
+.line { font: .8125rem var(--mono); color: var(--info) }
+.empty { padding: 36px 16px; text-align: center }
+#pagination { justify-content: center; margin-top: 18px }
+footer { justify-content: space-between; padding: 16px 0 36px }
+footer details { flex-basis: 100% }
+footer summary { color: var(--subtle) }
+footer p { max-width: 86ch; margin-top: 10px }
+
+@media (max-width: 1070px) {
+  .overview { grid-template-columns: 1.2fr .95fr 1fr }
+  .overview > div { padding: 0 18px }
+  .hot { grid-template-columns: minmax(0, 1fr) 2ch; gap: 8px }
+  .hot .track { display: none }
+  .grid { gap: 10px; padding-left: 14px; padding-right: 14px }
+  .guidance { gap: 24px; padding-left: 24px }
+}
+@media (max-width: 920px) {
+  .overview { grid-template-columns: 1.25fr 1fr }
+  .overview .hotspots { display: none }
+  .findings .labels { display: none }
+  #list.findings > :nth-child(2) { border-top: none; border-radius: var(--radius) var(--radius) 0 0 }
+  .findings summary.grid { grid-template-columns: 18px 100px minmax(0, 1fr) auto; align-items: start; gap: 6px 10px }
+  .findings .chevron { grid-row: 1 / 3; margin-top: 3px }
+  .findings .badge { grid-row: 1 / 3 }
+  .issue .location { grid-row: 2; grid-column: 3 / -1 }
+  .confidence, .effort { font-size: .8125rem }
+  .confidence .sr, .effort .sr { position: static; clip-path: none; width: auto; height: auto; margin: 0 }
+  .effort { grid-column: 4; grid-row: 2; text-align: right }
+  .issue .location { grid-column-end: 4 }
+  .files .grid { grid-template-columns: minmax(0, 1fr) 55px 85px 65px 72px }
+  #complexity { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px }
+  #complexity > strong { grid-column: 1 / -1 }
+  #query { flex-basis: 100% }
+  .toolbar > :not(#query) { flex: 1 1 auto }
+}
+@media (max-width: 690px) {
+  .top { min-height: 62px; gap: 12px }
+  h1 { font-size: .875rem; padding-left: 12px }
+  .local, .tab .icon { display: none }
+  .overview { grid-template-columns: 1fr; gap: 16px; padding: 18px 0; margin-top: 16px; margin-bottom: 8px }
+  .overview .coverage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding-top: 12px; border-left: 0; border-top: 1px solid var(--line) }
+  .coverage .track, .coverage h2 { display: none }
+  .tally { gap: 4px; margin: 0 }
+  #parsed { font-size: 1rem; letter-spacing: 0 }
+  #size, #fileCount { font-size: .8125rem }
+  .distribution { gap: 24px }
+  .ring { width: 110px; height: 110px; padding: 8px }
+  #total { font-size: 1.875rem }
+  #views { justify-content: space-between; gap: 6px }
+  .tab { gap: 5px; font-size: .875rem }
+  .toolbar { gap: 8px; margin: 14px 0 8px }
+  .toolbar > :not(#query) { flex: 1 1 calc(50% - 4px); font-size: .8125rem; min-width: 0; padding-inline: 8px }
+  .toolbar .button { min-height: 38px }
+  #delta { gap: 4px 12px; font-size: .8125rem; margin-top: 12px; margin-bottom: 4px }
+  #delta strong { width: 100% }
+  #delta button { gap: 4px }
+  .findings summary.grid {
+    grid-template-columns: auto minmax(0, 1fr) 20px;
+    grid-template-areas: "badge confidence arrow" "label label label" "loc loc loc";
+    align-items: center;
+    row-gap: 8px;
+  }
+  .findings .chevron { grid-area: arrow; margin: 0 }
+  .findings .badge { grid-area: badge; padding: 2px 7px }
+  .issueLabel { grid-area: label }
+  .issue .location { grid-area: loc }
+  .confidence { grid-area: confidence; color: var(--muted) }
+  .effort { display: none }
+  .guidance { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px 14px }
+  .files .grid { grid-template-columns: minmax(0, 1fr) 62px 68px }
+  .files .grid > :nth-child(2), .files .grid > :nth-child(3) { display: none }
+  .module summary { gap: 8px; padding: 14px 10px }
+  .targets { margin: 10px 14px 14px 19px }
+  .targets li { gap: 6px }
+  #summary { font-size: .8125rem }
+}
+@media (max-width: 420px) {
+  .tab span, h1, .files .grid > :nth-child(4) { display: none }
+  .files .grid { grid-template-columns: minmax(0, 1fr) 76px }
+  .distribution { gap: 14px }
+  .overview > div { padding-inline: 12px }
+  .tab { font-size: .8125rem }
+  #theme { min-width: 80px }
+  .ring { width: 98px; height: 98px }
+  #complexity { grid-template-columns: minmax(0, 1fr) }
+}
+@media (forced-colors: active) {
+  .ring, .badge { border: 1px solid CanvasText }
+  .tab[aria-current], .button[aria-pressed=true] { border: 2px solid Highlight }
+}</style>
+</head>
+<body>
+  <a class="skip" href="#results">Skip to results</a>
+  <header>
+    <div class="wrap top">
+      <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" role="img" aria-label="RoAudit mark">
+  <path fill="#38b89f" d="M3 14.5 22 25v21L5 36.5a4 4 0 0 1-2-3.4Z"/>
+  <path fill="#66efd1" d="m4.7 11 17.4-9.5a4 4 0 0 1 3.8 0L43.3 11 24 21.6Z"/>
+  <path fill="#4a8dff" d="M26 25 45 14.5v18.6a4 4 0 0 1-2 3.4L26 46Z"/>
+  <path fill="#111a24" d="m16 11.1 8-4.3 8 4.3-8 4.4Z"/>
+  <path fill="none" stroke="#111a24" stroke-linejoin="round" stroke-width="4" d="m8 25.8 5 7.3 6.5-6.1"/>
+</svg>RoAudit</div>
+      <h1>Project report</h1>
+      <span class="space"></span>
+      <span class="local"><i data-icon="lock"></i> Offline analysis</span>
+      <button id="theme" class="button" aria-label="Switch to light theme"><i data-icon="sun"></i> Light</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <noscript>Enable JavaScript locally to view this interactive report, or use the Markdown export.</noscript>
+    <details id="errors" hidden>
+      <summary id="errorTitle"></summary>
+      <ol id="errorList"></ol>
+    </details>
+    <section class="overview" aria-label="Current scan">
+      <div class="distribution">
+        <div class="ring"><div><strong id="total"></strong><span>Findings</span></div></div>
+        <div id="severities"></div>
+      </div>
+      <div class="coverage">
+        <h2>Scan coverage</h2>
+        <div class="tally"><strong id="parsed"></strong> <span id="fileCount"></span></div>
+        <div class="track"><span id="coverageBar"></span></div>
+        <div id="size"></div>
+      </div>
+      <div class="hotspots">
+        <h2>Most affected files</h2>
+        <div id="most"></div>
+      </div>
+    </section>
+    <div id="delta" hidden></div>
+    <section id="results" tabindex="-1" aria-label="Review results">
+      <nav aria-label="Views" id="views"></nav>
+      <div class="toolbar">
+        <label id="query"><i data-icon="search"></i><input id="search" type="search" aria-label="Search results" autocomplete="off"></label>
+        <select id="severity" aria-label="Severity">
+          <option value="">All severities</option>
+          <option value="error">Error</option>
+          <option value="warning">Warning</option>
+          <option value="info">Info</option>
+        </select>
+        <select id="confidence" aria-label="Confidence">
+          <option value="">All confidence</option>
+          <option value="high">High confidence</option>
+          <option value="medium">Medium confidence</option>
+          <option value="low">Low confidence</option>
+        </select>
+        <select id="change" aria-label="Change since baseline">
+          <option value="">All current</option>
+          <option value="new">New</option>
+          <option value="unchanged">Unchanged</option>
+          <option value="resolved">Resolved</option>
+        </select>
+        <select id="order" aria-label="File order" hidden>
+          <option value="issues">Most findings</option>
+          <option value="peak">Highest complexity</option>
+          <option value="lines">Most lines</option>
+          <option value="path">File path</option>
+        </select>
+        <button id="quick" class="button" aria-pressed="false" title="High confidence, small effort"><i data-icon="bolt"></i> Quick wins</button>
+      </div>
+      <div id="complexity" hidden></div>
+      <div class="meta"><span id="summary" role="status"></span><button id="reset" hidden>Clear filters</button></div>
+      <div id="list"></div>
+      <div id="pagination"></div>
+    </section>
+    <footer>
+      <span id="version"></span>
+      <span>Static review only. Use profiling to measure runtime impact.</span>
+      <details>
+        <summary>How to read this report</summary>
+        <p>Findings count reported rule matches after exclusions and suppressions. The overview always covers the current scan. A quick win is a high-confidence match with a small suggested change. Check the context before editing.</p>
+        <p>Severity describes potential impact. Confidence describes the strength of the static signal. Even a high-confidence match can be intentional. Click a finding for its reasoning and illustrative code.</p>
+        <p>Coverage counts parsed scripts against discovered scripts. Most affected files are ranked by current finding count. For comparisons, new and resolved refer to differences from the selected baseline. Scope and configuration changes can also cause differences.</p>
+        <p id="config"></p>
+      </details>
+    </footer>
+  </main>
+  <script type="application/json" id="data">{"version":"0.1.0rc1","compared":true,"suppressed":0,"unresolved":0,"unverified":0,"max_complexity":15,"disabled":[],"files":[{"path":"client/Beacon.client.luau","lines":20,"complexities":[3,1],"parsed":true},{"path":"client/Board.client.lua","lines":5,"complexities":[],"parsed":true},{"path":"server/Queue.server.luau","lines":5,"complexities":[],"parsed":true},{"path":"server/Tide.server.luau","lines":10,"complexities":[3],"parsed":true},{"path":"server/Welcome.server.lua","lines":1,"complexities":[1],"parsed":true},{"path":"shared/Berths.luau","lines":5,"complexities":[1],"parsed":true},{"path":"shared/Palette.luau","lines":5,"complexities":[],"parsed":true},{"path":"shared/Schedule.luau","lines":2,"complexities":[],"parsed":true}],"findings":[{"rule":"RA101","path":"client/Beacon.client.luau","line":8,"column":20,"status":"unchanged"},{"rule":"RA201","path":"client/Beacon.client.luau","line":15,"column":5,"status":"unchanged"},{"rule":"RA304","path":"client/Beacon.client.luau","line":18,"column":20,"status":"unchanged"},{"rule":"RA305","path":"client/Board.client.lua","line":1,"column":16,"status":"unchanged"},{"rule":"RA301","path":"server/Welcome.server.lua","line":1,"column":1,"status":"new"},{"rule":"RA401","path":"shared/Berths.luau","line":1,"column":18,"status":"unchanged","target":"shared/Schedule.luau"},{"rule":"RA303","path":"shared/Palette.luau","line":4,"column":5,"status":"unchanged"},{"rule":"RA401","path":"shared/Schedule.luau","line":1,"column":16,"status":"unchanged","target":"shared/Berths.luau"},{"rule":"RA102","path":"client/Beacon.client.luau","line":13,"column":18,"status":"unchanged"},{"rule":"RA103","path":"server/Queue.server.luau","line":3,"column":21,"status":"unchanged"}],"resolved":[{"rule":"RA301","path":"client/Board.client.lua","line":3,"column":5,"status":"resolved"}],"errors":[],"edges":[{"source":"client/Beacon.client.luau","target":"shared/Palette.luau","line":5,"eager":true},{"source":"shared/Berths.luau","target":"shared/Schedule.luau","line":1,"eager":true},{"source":"shared/Schedule.luau","target":"shared/Berths.luau","line":1,"eager":true}],"rules":{"RA101":{"name":"Tree traversal in a frame callback","description":"A RunService callback calls GetDescendants().","severity":"warning","confidence":"medium","explanation":"Each call builds a list of the entire subtree. Its cost can grow as your world grows.","fix":"For a fixed hierarchy, take one snapshot before connecting. For changing trees, track additions and removals or reduce the scan frequency. Profile a representative scene.","before":"run.Heartbeat:Connect(function()\n    update(root:GetDescendants())\nend)","after":"-- Only for a fixed tree\nlocal parts = root:GetDescendants()\nrun.Heartbeat:Connect(function()\n    update(parts)\nend)","limitation":"The receiver type, tree size and existing throttling are unknown.","category":"Performance","effort":"medium"},"RA102":{"name":"Instance creation in a frame callback","description":"A RunService callback calls Instance.new().","severity":"info","confidence":"medium","explanation":"Repeated allocation and disposal can add work. Surviving instances may accumulate.","fix":"Measure instance counts first. For one persistent visual, create it once, update it and destroy it when its owner stops.","before":"run.Heartbeat:Connect(function()\n    draw(Instance.new(\"Part\"))\nend)","after":"local part = Instance.new(\"Part\")\nlocal connection = run.Heartbeat:Connect(function()\n    draw(part)\nend)\nowner.Destroying:Once(function()\n    connection:Disconnect()\n    part:Destroy()\nend)","limitation":"Conditions may limit allocations. Some effects need separate instances.","category":"Performance","effort":"medium"},"RA103":{"name":"Front removal inside a loop","description":"The loop calls table.remove(list, 1) on an outer variable.","severity":"info","confidence":"medium","explanation":"Removing the first element shifts the remaining entries. Draining a large array this way can take quadratic work.","fix":"For a fixed batch, process entries in order and clear the table once. For a live queue, track head and tail indices and release consumed references.","before":"while #jobs \u003e 0 do\n    work(table.remove(jobs, 1))\nend","after":"-- A fixed batch that work() does not mutate\nfor _, job in ipairs(jobs) do\n    work(job)\nend\ntable.clear(jobs)","limitation":"Small arrays may be fine. The loop may exit early or process different tables.","category":"Performance","effort":"medium"},"RA201":{"name":"Discarded connection in a frame callback","description":"A RunService callback connects a listener and discards the connection.","severity":"warning","confidence":"medium","explanation":"If the signal survives, successive callbacks may leave multiple listeners active and retain their captured values.","fix":"For a persistent signal, connect once outside the frame loop. Keep the handle and disconnect it when the owner stops.","before":"run.Heartbeat:Connect(function()\n    button.Activated:Connect(selectItem)\nend)","after":"local handle = button.Activated:Connect(selectItem)\nowner.Destroying:Once(function()\n    handle:Disconnect()\nend)","limitation":"Custom signals and short-lived owners can clean up automatically. Verify the listener lifetime before changing it.","category":"Resources","effort":"small"},"RA301":{"name":"Legacy scheduler call","description":"The script calls the global wait, spawn or delay function.","severity":"warning","confidence":"high","explanation":"Roblox deprecates these scheduling globals. The task library offers more explicit control over when work resumes.","fix":"Consider task.wait, task.defer for deferred spawn, or task.delay. Check timing, callback arguments and return values before migrating. task.spawn resumes immediately.","before":"wait(1)\nspawn(refresh)\ndelay(2, stop)","after":"task.wait(1)\ntask.defer(refresh)\ntask.delay(2, stop)","limitation":"Direct setfenv calls disable this check for that file. Indirect replacements can still change globals.","category":"Roblox","effort":"small"},"RA302":{"name":"Function above complexity limit","description":"The function's decision count exceeds the configured complexity threshold.","severity":"info","confidence":"high","explanation":"The score starts at one and adds a point per condition, loop and short-circuit operator. More branches can make behavior harder to test.","fix":"Test the branches, then extract coherent decisions into small functions. For repeated equality checks over fixed keys, consider a lookup table.","before":"-- Example with a low limit\nlocal function points(rank)\n    if rank == \"gold\" then return 3 end\n    if rank == \"silver\" then return 2 end\n    return 0\nend","after":"local scores = {gold = 3, silver = 2}\nlocal function points(rank)\n    return scores[rank] or 0\nend","limitation":"The count is structural. A clear dispatcher can score highly. Nested functions are scored separately.","category":"Quality","effort":"large"},"RA303":{"name":"Repeated literal table key","description":"The same explicit key occurs more than once in one table constructor.","severity":"warning","confidence":"high","explanation":"Only one value can survive for this key. An entry may silently disappear.","fix":"Check which value was intended. Remove the duplicate or give distinct fields different keys. Preserve any necessary side effects.","before":"local speed = {walk = 8, [\"walk\"] = 16}","after":"local speed = {walk = 8, run = 16}","limitation":"Checks plain strings, identifiers, booleans and simple decimal integers. Computed keys and implicit array indices are excluded.","category":"Quality","effort":"small"},"RA304":{"name":"Possible yield in a render callback","description":"A render callback uses task.wait or WaitForChild.","severity":"warning","confidence":"medium","explanation":"A suspended callback can resume with stale frame state while subsequent updates are already running.","fix":"Resolve dependencies before binding. Handle timeouts and streamed-out instances. Use elapsed frame time to schedule work instead of sleeping in the callback.","before":"run.PreRender:Connect(function()\n    draw(root:WaitForChild(\"Marker\"))\nend)","after":"local marker = root:WaitForChild(\"Marker\", 5)\nif marker then\n    run.PreRender:Connect(function()\n        if marker.Parent == root then draw(marker) end\n    end)\nend","limitation":"A present child returns immediately. The receiver can also be a custom object.","category":"Roblox","effort":"medium"},"RA305":{"name":"Unchecked WaitForChild timeout","description":"Code immediately accesses the result of WaitForChild with a numeric timeout.","severity":"warning","confidence":"medium","explanation":"If the child does not arrive in time, Roblox returns nil. Indexing that result or calling a method on it can stop this thread.","fix":"Store the result and handle a missing child explicitly. Decide whether to retry, load a fallback or skip this update.","before":"root:WaitForChild(\"Marker\", 5):Destroy()","after":"local marker = root:WaitForChild(\"Marker\", 5)\nif marker then\n    marker:Destroy()\nend","limitation":"Only direct accesses with literal numeric timeouts are checked. The child may already exist. Direct inline pcall and xpcall callbacks are excluded.","category":"Roblox","effort":"small"},"RA401":{"name":"Circular module dependency","description":"An initialization-time require participates in a static cycle.","severity":"warning","confidence":"medium","explanation":"If both modules initialize through these imports, one may try to load a module still initializing. Inspect the module links.","fix":"Extract shared definitions into an independent module or inject a dependency after initialization.","before":"-- Inventory imports Prices\n-- Prices imports Inventory","after":"-- Inventory and Prices both import Catalog\n-- Catalog imports neither","limitation":"Static paths approximate the instance tree. Conditional and deferred loads are excluded. Execution is not proven.","category":"Structure","effort":"medium"}}}</script>
+  <script>"use strict";
+
+(() => {
+  const $ = id => document.getElementById(id);
+  const report = JSON.parse($("data").textContent);
+  const { findings, resolved, files, errors, rules, edges, compared } = report;
+  const number = value => value.toLocaleString("en-US");
+  const count = (n, term) => number(n) + " " + term + (n === 1 ? "" : "s");
+  const title = text => text[0].toUpperCase() + text.slice(1);
+  const filename = path => path.split("/").pop();
+  const includes = (query, ...values) => values.some(value => value.toLowerCase().includes(query));
+
+  // Text and paths in a scan may contain markup. Only create nodes through the DOM.
+  function el(tag, cls, ...children) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    node.append(...children);
+    return node;
+  }
+
+  function button(cls, click, ...children) {
+    const node = el("button", cls, ...children);
+    node.addEventListener("click", click);
+    return node;
+  }
+
+  const paths = {
+    lock: "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3",
+    sun: "M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1M18 18l1 1M5 19l1-1M18 6l1-1",
+    moon: "M20.8 14.5A9 9 0 0 1 9.5 3.2a9 9 0 1 0 11.3 11.3Z",
+    search: "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M15 15l6 6",
+    bolt: "M14 2 4 14h7l-1 8 10-12h-7Z",
+    findings: "M3 6l2 2 4-5M3 14l2 2 4-5M13 6h8m-8 8h8M3 21h18",
+    files: "M3 6h7l2 3h9v12H3z M6 3h6l2 3h6",
+    dependencies: "M8 3h8v6H8z M3 15h6v6H3z M15 15h6v6h-6z M12 9v3M6 15v-3h12v3",
+    arrow: "M9 5l7 7-7 7",
+    error: "M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 0 1 19 0 M9 9l6 6M15 9l-6 6",
+    warning: "M10.2 4a2 2 0 0 1 3.6 0l8 14a2 2 0 0 1-1.8 3H4a2 2 0 0 1-1.8-3Z M12 9v5m0 3v.1",
+    info: "M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 0 1 19 0 M12 8v.1m0 3.5V16",
+    plus: "M5 12h14M12 5v14",
+    check: "M4 13l5 5L20 6",
+  };
+
+  function icon(key) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    const path = document.createElementNS(ns, "path");
+    svg.setAttribute("class", "icon");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    path.setAttribute("d", paths[key]);
+    svg.append(path);
+    return svg;
+  }
+
+  for (const placeholder of document.querySelectorAll("[data-icon]")) {
+    placeholder.replaceWith(icon(placeholder.dataset.icon));
+  }
+  $("theme").onclick = () => {
+    const root = document.documentElement;
+    const dark = root.dataset.theme !== "dark";
+    root.dataset.theme = dark ? "dark" : "light";
+    $("theme").replaceChildren(icon(dark ? "sun" : "moon"), dark ? "Light" : "Dark");
+    $("theme").setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+  };
+
+  const severityOrder = ["error", "warning", "info"];
+  const confidenceOrder = ["high", "medium", "low"];
+  const effortOrder = ["small", "medium", "large"];
+  const compareText = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  function priority(a, b) {
+    const x = rules[a.rule], y = rules[b.rule];
+    return severityOrder.indexOf(x.severity) - severityOrder.indexOf(y.severity)
+      || confidenceOrder.indexOf(x.confidence) - confidenceOrder.indexOf(y.confidence)
+      || effortOrder.indexOf(x.effort) - effortOrder.indexOf(y.effort)
+      || compareText(a.path, b.path) || a.line - b.line || a.column - b.column;
+  }
+  findings.sort(priority);
+  resolved.sort(priority);
+
+  const summary = new Map(files.map(f => [f.path, {
+    ...f, issues: 0, peak: f.complexities.reduce((a, b) => Math.max(a, b), 0)
+  }]));
+  const totals = { error: 0, warning: 0, info: 0 };
+  for (const f of findings) {
+    if (summary.has(f.path)) summary.get(f.path).issues++;
+    totals[rules[f.rule].severity]++;
+  }
+  const ranked = [...summary.values()].sort((a, b) =>
+    b.issues - a.issues || b.peak - a.peak || compareText(a.path, b.path)
+  );
+  const modules = new Map();
+  for (const edge of edges) {
+    if (!modules.has(edge.source)) modules.set(edge.source, []);
+    modules.get(edge.source).push(edge);
+  }
+  const links = [...modules.entries()].sort((a, b) =>
+    b[1].length - a[1].length || compareText(a[0], b[0])
+  );
+
+  const pageSize = 40;
+  const state = { view: "findings", page: 0, quick: false, path: null };
+  const views = { findings: findings.length, files: files.length, dependencies: edges.length };
+  for (const [view, amount] of Object.entries(views)) {
+    const tab = button("tab", () => select(view), icon(view), title(view), el("span", "", number(amount)));
+    tab.id = "view-" + view;
+    $("views").append(tab);
+  }
+  const controls = ["severity", "confidence", "change", "search"];
+
+  function overview() {
+    $("total").textContent = number(findings.length);
+    if (findings.length >= 10000) $("total").style.fontSize = "1.25rem";
+    let at = 0;
+    const stops = [];
+    for (const severity of severityOrder) {
+      const n = totals[severity];
+      if (n) {
+        const to = at + 100 * n / findings.length;
+        stops.push("var(--" + severity + ") " + at + "% " + to + "%");
+        at = to;
+      }
+      const label = { error: "Errors", warning: "Warnings", info: "Info" }[severity];
+      const jump = button(severity, () => select("findings", { severity }, true),
+                          icon(severity), label, el("strong", "", number(n)));
+      jump.disabled = !n;
+      $("severities").append(jump);
+    }
+    if (stops.length) document.querySelector(".ring").style.background =
+      "conic-gradient(" + stops.join(",") + ")";
+    const parsed = files.filter(f => f.parsed).length;
+    $("parsed").textContent = number(parsed);
+    $("fileCount").textContent = "of " + count(files.length, "file") + " parsed";
+    $("coverageBar").style.width = (100 * parsed / (files.length || 1)) + "%";
+    const lines = files.reduce((n, f) => n + f.lines, 0);
+    const functions = files.reduce((n, f) => n + f.complexities.length, 0);
+    $("size").textContent = count(lines, "line") + "  ·  " + count(functions, "function");
+    $("config").textContent = "Complexity limit " + report.max_complexity
+      + " · Disabled rules " + (report.disabled.join(", ") || "none");
+
+    for (const file of ranked.slice(0, 3)) {
+      if (!file.issues) break;
+      const fill = el("span");
+      fill.style.width = (file.issues / ranked[0].issues * 100) + "%";
+      const jump = button("hot", () => select("findings", { path: file.path }, true),
+                          el("span", "truncate", filename(file.path)), el("span", "track", fill),
+                          el("strong", "", number(file.issues)));
+      jump.title = file.path;
+      jump.setAttribute("aria-label", file.path + ", " + count(file.issues, "finding"));
+      $("most").append(jump);
+    }
+    if (!$("most").children.length) $("most").textContent = "No current findings.";
+    if (errors.length) {
+      $("errors").hidden = false;
+      $("errorTitle").textContent = "Review scan coverage · " + count(errors.length, "diagnostic");
+      for (const e of errors) {
+        $("errorList").append(el("li", "", el("code", "", e.path + ":" + e.line + ":" + e.column),
+          " — " + e.message));
+      }
+    }
+    if (compared) {
+      $("delta").hidden = false;
+      $("delta").append(el("strong", "", "Since baseline"));
+      for (const [change, symbol, n] of [
+        ["new", "plus", findings.filter(f => f.status === "new").length],
+        ["unchanged", "info", findings.filter(f => f.status === "unchanged").length],
+        ["resolved", "check", resolved.length],
+      ]) {
+        $("delta").append(button(change, () => select("findings", { change }, true),
+          icon(symbol), number(n) + " " + change));
+      }
+      if (report.unverified) {
+        $("delta").append(el("span", "caution",
+          count(report.unverified, "previous finding") + " could not be compared"));
+      }
+    }
+    $("version").textContent = "RoAudit " + report.version + "  ·  " + number(report.suppressed) + " suppressed";
+  }
+
+  function select(view, filters = {}, jump = false) {
+    state.view = view;
+    state.quick = false;
+    state.path = filters.path ?? null;
+    const isFinding = view === "findings";
+    for (const id of controls) $(id).value = filters[id] ?? "";
+    for (const id of ["severity", "confidence", "quick"]) $(id).hidden = !isFinding;
+    $("change").hidden = !isFinding || !compared;
+    $("order").hidden = $("complexity").hidden = view !== "files";
+    $("order").value = "issues";
+    for (const key of Object.keys(views)) {
+      const tab = $("view-" + key);
+      if (key === view) tab.setAttribute("aria-current", "page");
+      else tab.removeAttribute("aria-current");
+    }
+    $("search").placeholder = {
+      findings: "Search rules, categories or files",
+      files: "Search by file path",
+      dependencies: "Search either end of a dependency"
+    }[view];
+    render();
+    if (jump) $("results").focus();
+  }
+
+  function rowHeader(labels) {
+    return el("div", "labels grid", ...labels.map(label => el("span", "", label)));
+  }
+
+  function location(f) {
+    // Bidirectional isolation keeps file names from reordering the line number.
+    return el("span", "location", el("bdi", "", f.path), el("strong", "", ":" + f.line + ":" + f.column));
+  }
+
+  function example(label, value) {
+    return el("div", "example", el("strong", "", label), el("pre", "", el("code", "", value)));
+  }
+
+  function guidance(rule) {
+    return el("div", "guidance",
+      el("div", "reason",
+        el("h3", "", "Why it matters"), el("p", "", rule.explanation),
+        el("h3", "", "What to try"), el("p", "", rule.fix),
+        el("h3", "", "Check the context"), el("p", "", rule.limitation)),
+      el("div", "examples", example("Before", rule.before), example("Suggested approach", rule.after))
+    );
+  }
+
+  function findingRow(f) {
+    const rule = rules[f.rule];
+    const label = el("span", "issueName", rule.name);
+    const info = el("span", "rule", el("code", "", f.rule), " · " + rule.category);
+    if (f.score) info.append(" · Score " + f.score + " · Limit " + report.max_complexity);
+    if (f.target) info.append(" → ", el("bdi", "", f.target));
+    if (f.status === "new" || f.status === "resolved") info.append(el("small", f.status, title(f.status)));
+    const badge = el("span", "badge " + rule.severity, icon(rule.severity), title(rule.severity));
+    const details = el("details", "issue",
+      el("summary", "grid",
+        el("span", "chevron", icon("arrow")), badge,
+        el("span", "issueLabel", label, info), location(f),
+        el("span", "confidence", title(rule.confidence), el("span", "sr", " confidence")),
+        el("span", "effort", title(rule.effort), el("span", "sr", " effort"))
+      )
+    );
+    details.addEventListener("toggle", () => {
+      if (details.open && details.children.length === 1) details.append(guidance(rule));
+    });
+    return details;
+  }
+
+  function fileRow(file) {
+    const countLabel = number(file.issues);
+    const findingsLink = file.issues
+      ? button("jump", () => select("findings", { path: file.path }, true),
+               countLabel, icon("arrow"))
+      : el("span", "", file.parsed ? "0" : "—");
+    findingsLink.setAttribute("aria-label", file.path + ", " + count(file.issues, "finding"));
+    const metric = (label, text) => el("span", "metric", el("span", "sr", label + " "), text);
+    return el("div", "file grid",
+      el("bdi", "location", file.path),
+      metric("Lines", number(file.lines)),
+      metric("Functions", file.parsed ? number(file.complexities.length) : "—"),
+      metric("Peak complexity", file.parsed ? file.peak || "—" : "Skipped"),
+      findingsLink
+    );
+  }
+
+  function distribution(rows) {
+    const bins = [0, 0, 0, 0];
+    for (const file of rows) {
+      for (const score of file.complexities) bins[Math.min(3, Math.floor((score - 1) / 5))]++;
+    }
+    const peak = Math.max(1, ...bins);
+    const labels = ["1–5", "6–10", "11–15", "16+"];
+    const panel = $("complexity");
+    panel.replaceChildren(el("strong", "", "Functions by complexity"));
+    bins.forEach((value, i) => {
+      const bar = el("span");
+      bar.style.width = (value / peak * 100) + "%";
+      panel.append(el("span", "bin", labels[i], el("span", "track", bar),
+                      el("strong", "", number(value))));
+    });
+  }
+
+  function dependencyRow([source, targets]) {
+    const links = el("ul", "targets");
+    const row = el("details", "module", el("summary", "",
+      el("span", "chevron", icon("arrow")), el("bdi", "location", source),
+      el("span", "metric", count(targets.length, "link"))
+    ), links);
+    row.addEventListener("toggle", () => {
+      if (row.open && !links.children.length) {
+        for (const t of targets) links.append(el("li", "", icon("arrow"),
+          el("span", "line", "L" + t.line), el("bdi", "location", t.target),
+          el("span", "timing", t.eager ? "Top-level" : "Other")));
+      }
+    });
+    return row;
+  }
+
+  function render(page = 0) {
+    state.page = page;
+    const query = $("search").value.trim().toLowerCase();
+    const [severity, confidence, change] = controls.map(id => $(id).value);
+    const list = $("list");
+    list.className = state.view;
+    list.replaceChildren();
+    $("quick").setAttribute("aria-pressed", String(state.quick));
+    $("reset").hidden = !(query || severity || confidence || change || state.quick || state.path);
+    let data, row, noun, hint;
+    if (state.view === "findings") {
+      const pool = change === "resolved" ? resolved : findings;
+      data = pool.filter(f => {
+        const r = rules[f.rule];
+        return (!state.path || f.path === state.path)
+          && (!change || f.status === change)
+          && (!severity || r.severity === severity)
+          && (!confidence || r.confidence === confidence)
+          && (!state.quick || (r.confidence === "high" && r.effort === "small"))
+          && (!query || includes(query, f.path, f.target ?? "", f.rule, r.name, r.category, r.description));
+      });
+      row = findingRow;
+      noun = change === "resolved" ? "resolved finding" : "finding";
+      hint = state.quick ? "High confidence, small effort" : "Highest severity first";
+      if (state.path) hint += " · " + state.path;
+      if (data.length) list.append(rowHeader(["", "Severity", "Finding", "Location", "Confidence", "Effort"]));
+    } else if (state.view === "files") {
+      data = ranked.filter(f => includes(query, f.path));
+      const key = $("order").value;
+      if (key !== "issues") data.sort((a, b) =>
+        (key === "path" ? 0 : b[key] - a[key]) || compareText(a.path, b.path));
+      distribution(data);
+      row = fileRow;
+      noun = "file";
+      hint = "Peak is the highest function score in each file · Configured limit " + report.max_complexity;
+      if (data.length) list.append(rowHeader(["Path", "Lines", "Functions", "Peak", "Findings"]));
+    } else {
+      data = links.filter(([s, targets]) =>
+        includes(query, s) || targets.some(t => includes(query, t.target))
+      );
+      row = dependencyRow;
+      noun = "source module";
+      hint = number(report.unresolved) + " unresolved · Only unconditional top-level links are checked for cycles";
+    }
+
+    $("summary").textContent = count(data.length, noun) + "  ·  " + hint;
+    if (!data.length) {
+      const empty = !$("reset").hidden ? "No matches. Try clearing the filters."
+        : state.view === "dependencies" ? "No static dependencies resolved."
+        : state.view === "files" || !files.length ? "No source files found."
+        : errors.length ? "No findings reported. Check scan coverage above."
+        : "No findings for the enabled rules.";
+      list.append(el("p", "empty", empty));
+    }
+    const start = page * pageSize;
+    for (const record of data.slice(start, start + pageSize)) list.append(row(record));
+    const pages = Math.ceil(data.length / pageSize);
+    $("pagination").replaceChildren();
+    if (pages > 1) {
+      const move = page => { render(page); $("results").focus(); $("results").scrollIntoView(); };
+      const previous = button("button", () => move(page - 1), "Previous");
+      const next = button("button", () => move(page + 1), "Next");
+      previous.disabled = page === 0;
+      next.disabled = page === pages - 1;
+      $("pagination").append(previous, "Page " + (page + 1) + " of " + pages, next);
+    }
+  }
+
+  $("quick").onclick = () => {
+    state.quick = !state.quick;
+    if (state.quick) $("confidence").value = "";
+    render();
+  };
+  $("reset").onclick = () => { select(state.view); $("search").focus(); };
+  $("order").oninput = () => render();
+  for (const id of controls) {
+    $(id).oninput = () => {
+      if (id === "confidence" && $(id).value && $(id).value !== "high") state.quick = false;
+      render();
+    };
+  }
+  overview();
+  select("findings");
+})();</script>
+</body>
+</html>

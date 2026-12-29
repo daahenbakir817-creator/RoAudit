@@ -7,13 +7,38 @@ from urllib.parse import quote
 def summary(data):
     files = data["files"]
     total = sum(f["lines"] for f in files)
-    metrics = [f"{sum(f['parsed'] for f in files)}/{len(files)} files", f"{total} lines",
-               f"{len(data['findings'])} findings", f"{data['suppressed']} suppressed",
-               f"{len(data['errors'])} errors", f"{data['unresolved']} unresolved imports"]
+    metrics = [
+        f"{sum(f['parsed'] for f in files)}/{len(files)} files",
+        f"{total} lines",
+        f"{len(data['findings'])} findings",
+        f"{data['suppressed']} suppressed",
+        f"{len(data['errors'])} errors",
+        f"{data['unresolved']} unresolved imports",
+    ]
     if data["compared"]:
-        metrics.extend([f"{sum(f['status'] == 'new' for f in data['findings'])} new",
-                        f"{len(data['resolved'])} resolved", f"{len(data['unverified'])} unverified"])
+        metrics.extend(
+            [
+                f"{sum(f['status'] == 'new' for f in data['findings'])} new",
+                f"{len(data['resolved'])} resolved",
+                f"{len(data['unverified'])} unverified",
+            ]
+        )
     return " · ".join(metrics)
+
+
+def display_path(value, markdown=False):
+    path = ascii(value)[1:-1] if not value.isprintable() else value
+    if markdown:
+        return "".join(c if c.isalnum() or c in "./-_" else f"&#{ord(c)};" for c in path)
+    return path
+
+
+def detail(entry, data, markdown=False):
+    if "score" in entry:
+        return f" (score {entry['score']}, limit {data['max_complexity']})"
+    if "target" in entry:
+        return " → " + display_path(entry["target"], markdown)
+    return ""
 
 
 def readable(data, markdown=False, only_new=False):
@@ -22,15 +47,13 @@ def readable(data, markdown=False, only_new=False):
         rule = data["rules"].get(entry.get("rule"))
         if rule and only_new and entry["status"] != "new":
             continue
-        path = ascii(entry["path"])[1:-1] if not entry["path"].isprintable() else entry["path"]
-        if markdown:
-            path = "".join(c if c.isalnum() or c in "./-_" else f"&#{ord(c)};" for c in path)
+        path = display_path(entry["path"], markdown)
         loc = f"{path}:{entry['line']}:{entry['column']}"
         if rule:
             label = f"{entry['rule']} {rule['severity']} ({rule['confidence']})"
             if data["compared"]:
                 label = f"{entry['status']} {label}"
-            body = f"{label} {rule['name']} — {rule['fix']}"
+            body = f"{label} {rule['name']}{detail(entry, data, markdown)} — {rule['fix']}"
         else:
             body = f"Incomplete scan — {entry['message']}"
         lines.append(f"- **{loc}** {body}" if markdown else f"{loc}  {body}")
@@ -42,30 +65,55 @@ def sarif(data, only_new):
     levels = {"warning": "warning", "info": "note", "error": "error"}
 
     def location(f):
-        return [{"physicalLocation": {"artifactLocation": {"uri": quote(f["path"])},
-                "region": {"startLine": f["line"], "startColumn": f["column"]}}}]
+        return [
+            {
+                "physicalLocation": {
+                    "artifactLocation": {"uri": quote(f["path"])},
+                    "region": {"startLine": f["line"], "startColumn": f["column"]},
+                }
+            }
+        ]
 
-    rules = [dict(id=code, shortDescription={"text": rule["name"]},
-                  fullDescription={"text": rule["description"]},
-                  help={"text": rule["explanation"] + " " + rule["fix"]},
-                  defaultConfiguration={"level": levels[rule["severity"]]})
-             for code, rule in catalog.items()]
+    rules = [
+        dict(
+            id=code,
+            shortDescription={"text": rule["name"]},
+            fullDescription={"text": rule["description"]},
+            help={"text": rule["explanation"] + " " + rule["fix"]},
+            defaultConfiguration={"level": levels[rule["severity"]]},
+        )
+        for code, rule in catalog.items()
+    ]
     results = []
     for f in data["findings"]:
         if only_new and f["status"] != "new":
             continue
         rule = catalog[f["rule"]]
-        result = dict(ruleId=f["rule"], level=levels[rule["severity"]], locations=location(f),
-                      partialFingerprints={"roaudit/v1": f["fingerprint"]},
-                      message={"text": rule["description"] + " " + rule["fix"]})
+        result = dict(
+            ruleId=f["rule"],
+            level=levels[rule["severity"]],
+            locations=location(f),
+            partialFingerprints={"roaudit/v1": f["fingerprint"]},
+            message={"text": rule["description"] + detail(f, data) + " " + rule["fix"]},
+        )
         if data["compared"]:
             result["baselineState"] = f["status"]
         results.append(result)
-    errors = [dict(level="error", message={"text": f["message"]}, locations=location(f)) for f in data["errors"]]
-    return {"version": "2.1.0", "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
-            "runs": [dict(tool={"driver": dict(name="RoAudit", version=data["version"], rules=rules)},
-                          columnKind="unicodeCodePoints", results=results,
-                          invocations=[dict(executionSuccessful=not errors, toolExecutionNotifications=errors)])]}
+    errors = [
+        dict(level="error", message={"text": f["message"]}, locations=location(f)) for f in data["errors"]
+    ]
+    return {
+        "version": "2.1.0",
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "runs": [
+            dict(
+                tool={"driver": dict(name="RoAudit", version=data["version"], rules=rules)},
+                columnKind="unicodeCodePoints",
+                results=results,
+                invocations=[dict(executionSuccessful=not errors, toolExecutionNotifications=errors)],
+            )
+        ],
+    }
 
 
 def render(data, fmt, only_new=False):
@@ -73,6 +121,7 @@ def render(data, fmt, only_new=False):
         return readable(data, fmt == "markdown", only_new)
     if fmt == "html":
         from .report import render_html
+
         return render_html(data)
     if fmt == "sarif":
         data = sarif(data, only_new)

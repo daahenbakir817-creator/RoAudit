@@ -13,3 +13,4 @@ build/
 *.spec
 .env*
 .DS_Store
+.notes/

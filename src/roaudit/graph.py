@@ -9,8 +9,11 @@ from pathlib import Path, PurePosixPath
 from .syntax import nodes as n
 
 CYCLE = dict(
-    name="Circular module dependency", category="Structure", effort="medium",
-    severity="warning", confidence="medium",
+    name="Circular module dependency",
+    category="Structure",
+    effort="medium",
+    severity="warning",
+    confidence="medium",
     description="An initialization-time require participates in a static cycle.",
     explanation="If both modules initialize through these imports, one may try to load a module still initializing. Inspect the module links.",
     fix="Extract shared definitions into an independent module or inject a dependency after initialization.",
@@ -28,7 +31,12 @@ def logical(path: str) -> tuple[str, ...]:
 
 def mounts(project: Path, root: Path) -> list:
     """Read metadata only. Never open a file specified by $path."""
-    if project.parent.resolve() != root or project.is_symlink() or not project.is_file() or project.stat().st_size > 2_000_000:
+    if (
+        project.parent.resolve() != root
+        or project.is_symlink()
+        or not project.is_file()
+        or project.stat().st_size > 2_000_000
+    ):
         raise ValueError("use a regular Rojo project file in the scan root (up to 2 MB)")
     data = json.loads(project.read_text(encoding="utf-8-sig"))
     if not isinstance(data, dict) or not isinstance(data.get("tree"), dict):
@@ -63,8 +71,11 @@ class Index:
             if mappings is None:
                 options = {logical(path)}
             else:
-                options = {dest + (logical("/".join(parts[len(src):])) if len(src) < len(parts) else ())
-                           for src, dest in mappings if parts[:len(src)] == src}
+                options = {
+                    dest + (logical("/".join(parts[len(src) :])) if len(src) < len(parts) else ())
+                    for src, dest in mappings
+                    if parts[: len(src)] == src
+                }
             if len(options) == 1:
                 self.by_path[path] = next(iter(options))
             for option in options:

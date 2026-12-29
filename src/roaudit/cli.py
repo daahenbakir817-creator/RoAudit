@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import tempfile
@@ -12,8 +13,13 @@ from . import __version__
 from .engine import CATALOG, LEVELS, linked, scan
 from .exports import render, summary
 
-EXTENSIONS = {"html": (".html", ".htm"), "json": (".json",), "markdown": (".md",),
-              "sarif": (".sarif", ".sarif.json"), "text": (".txt",)}
+EXTENSIONS = {
+    "html": (".html", ".htm"),
+    "json": (".json",),
+    "markdown": (".md",),
+    "sarif": (".sarif", ".sarif.json"),
+    "text": (".txt",),
+}
 
 
 def parser():
@@ -27,15 +33,48 @@ def parser():
     check.add_argument("--config", type=Path, help="explicit TOML settings file")
     check.add_argument("--project", type=Path, help="Rojo project file in the scan root for module mapping")
     check.add_argument("--baseline", type=Path, help="compare against a previous complete JSON report")
-    check.add_argument("--new-only", action="store_true", help="limit text, Markdown and SARIF to new findings")
-    check.add_argument("--fail-on", choices=(*LEVELS, "never"), default="never",
-                       help="exit 1 at or above this severity (new findings only with --baseline)")
+    check.add_argument(
+        "--new-only", action="store_true", help="limit text, Markdown and SARIF to new findings"
+    )
+    check.add_argument(
+        "--fail-on",
+        choices=(*LEVELS, "never"),
+        default="never",
+        help="exit 1 at or above this severity (new findings only with --baseline)",
+    )
     check.add_argument("--format", choices=EXTENSIONS, default="text", help="standard output format")
     for fmt in EXTENSIONS:
-        check.add_argument("--" + fmt, type=Path, metavar="FILE", help=f"save {fmt} alongside other reports")
-    check.add_argument("--force", action="store_true", help="replace existing report files at explicit destinations")
+        check.add_argument(
+            "--" + fmt, type=Path, metavar="FILE", help=f"save {fmt} alongside other reports"
+        )
+    check.add_argument(
+        "--force", action="store_true", help="replace existing report files at explicit destinations"
+    )
     check.add_argument("--quiet", action="store_true", help="only print problems to stderr")
     return cli
+
+
+def previous_report(path, fmt):
+    if fmt in ("json", "sarif"):
+        if path.stat().st_size > 64 * 1024 * 1024:
+            return False
+        try:
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+            if fmt == "json":
+                return data["schema"] == 1 and all(
+                    k in data for k in ("files", "rules", "findings", "version")
+                )
+            return data["runs"][0]["tool"]["driver"]["name"] == "RoAudit"
+        except (ValueError, KeyError, TypeError, IndexError):
+            return False
+    with path.open("rb") as stream:
+        header = stream.read(1024).replace(b"\r\n", b"\n")
+    if fmt == "html":
+        return b"<title>Project report \xc2\xb7 RoAudit</title>" in header
+    return (
+        header.startswith(b"# RoAudit\n\n" if fmt == "markdown" else b"RoAudit\n\n")
+        and b" files " in header
+    )
 
 
 def destinations(args):
@@ -50,7 +89,11 @@ def destinations(args):
         if not path.parent.is_dir() or path.is_symlink() or path.resolve() in reserved:
             raise ValueError("use distinct outputs in existing folders, separate from inputs")
         if path.exists() and (not args.force or not path.is_file() or linked(path)):
-            raise ValueError(f"{fmt} destination exists or is unsafe (use --force only for replaceable reports)")
+            raise ValueError(
+                f"{fmt} destination exists or is unsafe (use --force only for replaceable reports)"
+            )
+        if path.exists() and not previous_report(path, fmt):
+            raise ValueError(f"{fmt} destination is not a recognized RoAudit report")
         targets[fmt] = path
         reserved.add(path.resolve())
     return targets
@@ -85,6 +128,11 @@ def explain(code):
 
 
 def main(argv=None):
+    if os.name == "nt" and argv is None:
+        # Windows pipes can default to a legacy code page, including in frozen builds.
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure") and not stream.isatty():
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     cli = parser()
     args = cli.parse_args(argv)
     if args.command == "rules":
@@ -104,11 +152,17 @@ def main(argv=None):
                 print(render(result, args.format, args.new_only), end="")
         if result["errors"]:
             for error in result["errors"]:
-                print(f"{error['path']!r}:{error['line']}:{error['column']} {error['message']}", file=sys.stderr)
+                print(
+                    f"{error['path']!r}:{error['line']}:{error['column']} {error['message']}",
+                    file=sys.stderr,
+                )
             return 2
         if args.fail_on != "never":
             for entry in result["findings"]:
-                if entry["status"] != "unchanged" and LEVELS[result["rules"][entry["rule"]]["severity"]] >= LEVELS[args.fail_on]:
+                if (
+                    entry["status"] != "unchanged"
+                    and LEVELS[result["rules"][entry["rule"]]["severity"]] >= LEVELS[args.fail_on]
+                ):
                     return 1
         return 0
     except (OSError, UnicodeError, RecursionError):

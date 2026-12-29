@@ -27,14 +27,17 @@ def _public_data(report: dict) -> dict:
         ("errors", "path line column message"),
     ):
         result[group] = [_project(row, keys) for row in report[group]]
+    for row, original in zip(result["findings"], report["findings"], strict=True):
+        for field in ("target", "score"):
+            if field in original:
+                row[field] = original[field]
     result["edges"] = [
-        {**_project(edge, "source target line"), "eager": edge.get("eager")}
-        for edge in report["edges"]
+        {**_project(edge, "source target line"), "eager": edge.get("eager")} for edge in report["edges"]
     ]
     result["rules"] = {
         key: _project(
-            rule, "name description severity confidence explanation fix "
-            "before after limitation category effort"
+            rule,
+            "name description severity confidence explanation fix before after limitation category effort",
         )
         for key, rule in report["rules"].items()
     }

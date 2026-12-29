@@ -1,0 +1,24 @@
+name: Test RoAudit
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        python: ['3.11', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install .
+      - run: python -m unittest discover -s tests -v
+      - run: roaudit scan examples/Harbor --project examples/Harbor/default.project.json --html report.html --json snapshot.json
+      - run: roaudit scan examples/Harbor --project examples/Harbor/default.project.json --baseline snapshot.json --new-only --fail-on info --sarif report.sarif
+      - run: python scripts/examples.py --check

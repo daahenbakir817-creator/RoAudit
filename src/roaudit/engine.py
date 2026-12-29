@@ -12,10 +12,20 @@ from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
 from . import __version__, graph, rules
-from .syntax import LuauSyntaxError, nodes as n, parse
+from .syntax import LuauSyntaxError, parse
+from .syntax import nodes as n
 
 CATALOG = {**rules.RULES, "RA401": graph.CYCLE}
-DEFAULT_EXCLUDES = {".git", ".hg", ".svn", ".venv", "node_modules", "__pycache__", "Packages", "DevPackages"}
+DEFAULT_EXCLUDES = {
+    ".git",
+    ".hg",
+    ".svn",
+    ".venv",
+    "node_modules",
+    "__pycache__",
+    "Packages",
+    "DevPackages",
+}
 LEVELS = {"info": 1, "warning": 2, "error": 3}
 MAX_BYTES = 2 * 1024 * 1024
 SUPPRESS = re.compile(r"--\s*roaudit-ignore-next-line\s+(RA\d{3})\s+--\s*(\S.*)")
@@ -68,8 +78,10 @@ def discover(root, single, ignore, packages, errors):
         for path in entries:
             rel = path.relative_to(root).as_posix()
             try:
-                if not single and (path.name in excluded or any(fnmatchcase(rel, pat) or
-                        fnmatchcase(rel + "/", pat) for pat in ignore)):
+                if not single and (
+                    path.name in excluded
+                    or any(fnmatchcase(rel, pat) or fnmatchcase(rel + "/", pat) for pat in ignore)
+                ):
                     continue
                 if linked(path):
                     continue
@@ -96,7 +108,9 @@ def suppressions(chunk, path, errors):
         if match and match[1] in CATALOG:
             ignored.add((path, line + 1, match[1]))
         else:
-            errors.append(problem(path, "Expected -- roaudit-ignore-next-line RULE -- reason", line, column))
+            errors.append(
+                problem(path, "Expected -- roaudit-ignore-next-line RULE -- reason", line, column)
+            )
     return ignored
 
 
@@ -128,7 +142,15 @@ def _scan_file(root, item, report, ignored, index, limit, emit):
     changed = rules.changed_globals(chunk)
     for code, node in rules.analyze(chunk, limit, scores=scores, changed=changed):
         # Keep a bounded, one-way anchor independent of line numbers.
-        emit(code, path, node.line, node.column, text[node.offset:min(node.end, node.offset + 256)])
+        detail = {"score": scores[node]} if code == "RA302" else {}
+        emit(
+            code,
+            path,
+            node.line,
+            node.column,
+            text[node.offset : min(node.end, node.offset + 256)],
+            **detail,
+        )
     if "require" not in changed:
         for call in chunk.all(n.Call):
             fn = n.strip_parens(call.func)
@@ -136,8 +158,15 @@ def _scan_file(root, item, report, ignored, index, limit, emit):
                 continue
             target = index.target(path, call.args[0], changed) if len(call.args) == 1 else None
             if target:
-                report["edges"].append(dict(source=path, target=target, line=call.line,
-                                            column=call.column, eager=graph.eager(call)))
+                report["edges"].append(
+                    dict(
+                        source=path,
+                        target=target,
+                        line=call.line,
+                        column=call.column,
+                        eager=graph.eager(call),
+                    )
+                )
             else:
                 report["unresolved"] += 1
 
@@ -153,21 +182,36 @@ def scan(location, *, config=None, project=None, baseline=None):
         raise ValueError("pass a folder or a .lua or .luau file")
     ignore, limit, packages, overrides = settings(config)
     mapping = graph.mounts(project, root) if project else None
-    catalog = {code: {**rule, "severity": overrides.get(code, rule["severity"])}
-               for code, rule in CATALOG.items()}
+    catalog = {
+        code: {**rule, "severity": overrides.get(code, rule["severity"])} for code, rule in CATALOG.items()
+    }
     disabled = sorted(key for key, val in overrides.items() if val == "off")
     for key in disabled:
         catalog[key] = CATALOG[key]
-    report = dict(schema=1, version=__version__, compared=False, files=[], findings=[], resolved=[],
-                  unverified=[], rules=catalog, errors=[], edges=[], suppressed=0, unresolved=0,
-                  disabled=disabled, max_complexity=limit, project=digest(mapping))
+    report = dict(
+        schema=1,
+        version=__version__,
+        compared=False,
+        files=[],
+        findings=[],
+        resolved=[],
+        unverified=[],
+        rules=catalog,
+        errors=[],
+        edges=[],
+        suppressed=0,
+        unresolved=0,
+        disabled=disabled,
+        max_complexity=limit,
+        project=digest(mapping),
+    )
     paths = discover(root, single, ignore, packages, report["errors"])
     if not paths and not report["errors"]:
         report["errors"].append(problem(".", "No Lua or Luau sources found"))
     index = graph.Index(paths, mapping)
     ignored, occurrences = set(), Counter()
 
-    def emit(code, path, line, column, anchor):
+    def emit(code, path, line, column, anchor, **detail):
         if code in disabled:
             return
         if (path, line, code) in ignored:
@@ -175,26 +219,49 @@ def scan(location, *, config=None, project=None, baseline=None):
             return
         key = digest(path, code, anchor)
         occurrences[key] += 1
-        report["findings"].append(dict(rule=code, path=path, line=line, column=column,
-                                       fingerprint=digest(key, occurrences[key]), status="current"))
+        report["findings"].append(
+            dict(
+                rule=code,
+                path=path,
+                line=line,
+                column=column,
+                fingerprint=digest(key, occurrences[key]),
+                status="current",
+                **detail,
+            )
+        )
 
     for path in paths:
         item = dict(path=path, lines=0, complexities=[], parsed=False)
         report["files"].append(item)
         _scan_file(root, item, report, ignored, index, limit, emit)
     for edge in graph.cyclic_edges(report["edges"]):
-        emit("RA401", edge["source"], edge["line"], edge["column"], edge["target"])
-    report["findings"].sort(key=lambda f: (-LEVELS[catalog[f["rule"]]["severity"]],
-                                          f["path"], f["line"], f["column"], f["rule"]))
+        emit("RA401", edge["source"], edge["line"], edge["column"], edge["target"], target=edge["target"])
+    report["findings"].sort(
+        key=lambda f: (
+            -LEVELS[catalog[f["rule"]]["severity"]],
+            f["path"],
+            f["line"],
+            f["column"],
+            f["rule"],
+        )
+    )
     if baseline:
         compare(report, baseline, ignored)
     return report
 
 
 def valid_path(s):
-    return (isinstance(s, str) and s and not PurePosixPath(s).is_absolute()
-            and ".." not in PurePosixPath(s).parts and "\\" not in s and ":" not in s
-            and s.endswith((".lua", ".luau")) and all(c.isprintable() for c in s))
+    return (
+        isinstance(s, str)
+        and s
+        and not PurePosixPath(s).is_absolute()
+        and ".." not in PurePosixPath(s).parts
+        and "\\" not in s
+        and ":" not in s
+        and s.endswith((".lua", ".luau"))
+        and all(c.isprintable() for c in s)
+    )
 
 
 def compare(report, baseline, ignored):
@@ -206,21 +273,27 @@ def compare(report, baseline, ignored):
     if old.get("errors") != []:
         raise ValueError("cannot use an incomplete scan as a baseline")
     if not isinstance(old.get("files"), list) or not all(
-        isinstance(f, dict) and valid_path(f.get("path")) and f.get("parsed") is True
-        for f in old["files"]
+        isinstance(f, dict) and valid_path(f.get("path")) and f.get("parsed") is True for f in old["files"]
     ):
         raise ValueError("expected parsed files in baseline")
     old_paths = {f["path"] for f in old["files"]}
     prior = {}
     for entry in old["findings"]:
-        if (not isinstance(entry, dict) or not isinstance(entry.get("rule"), str)
-                or entry.get("rule") not in CATALOG or not valid_path(entry.get("path")) or entry["path"] not in old_paths
-                or any(type(entry.get(key)) is not int or entry[key] < 1 for key in ("line", "column"))
-                or not isinstance(entry.get("fingerprint"), str)
-                or not re.fullmatch("[0-9a-f]{64}", entry["fingerprint"])
-                or entry["fingerprint"] in prior):
+        if (
+            not isinstance(entry, dict)
+            or not isinstance(entry.get("rule"), str)
+            or entry.get("rule") not in CATALOG
+            or not valid_path(entry.get("path"))
+            or entry["path"] not in old_paths
+            or any(type(entry.get(key)) is not int or entry[key] < 1 for key in ("line", "column"))
+            or not isinstance(entry.get("fingerprint"), str)
+            or not re.fullmatch("[0-9a-f]{64}", entry["fingerprint"])
+            or entry["fingerprint"] in prior
+        ):
             raise ValueError("invalid finding in baseline")
-        prior[entry["fingerprint"]] = {k: entry[k] for k in ("path", "line", "column", "rule", "fingerprint")}
+        prior[entry["fingerprint"]] = {
+            k: entry[k] for k in ("path", "line", "column", "rule", "fingerprint")
+        }
     report["compared"] = True
     for current in report["findings"]:
         match = prior.pop(current["fingerprint"], None)
@@ -232,9 +305,20 @@ def compare(report, baseline, ignored):
     missing = old_paths - parsed
     for entry in prior.values():
         code, path = entry["rule"], entry["path"]
-        uncertain = (path not in parsed or code in report["disabled"] or (path, code) in muted
-                     or (code == "RA302" and old.get("max_complexity") != report["max_complexity"])
-                     or (code == "RA401" and (report["errors"] or old.get("project") != report["project"]
-                         or report["unresolved"] or missing)))
+        uncertain = (
+            path not in parsed
+            or code in report["disabled"]
+            or (path, code) in muted
+            or (code == "RA302" and old.get("max_complexity") != report["max_complexity"])
+            or (
+                code == "RA401"
+                and (
+                    report["errors"]
+                    or old.get("project") != report["project"]
+                    or report["unresolved"]
+                    or missing
+                )
+            )
+        )
         status = "unverified" if uncertain else "resolved"
         report[status].append(dict(entry, status=status))

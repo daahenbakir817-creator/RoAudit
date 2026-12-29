@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'">
+<title>RoAudit · Local Luau review</title>
+<style>
+:root{color-scheme:dark;--bg:#0c121c;--fg:#f1f5fb;--sub:#b1c2d7;--mint:#66efd1;--panel:#131e2d;--line:#314159;--ink:#071c18}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#f4f7fa;--fg:#121d2e;--sub:#384e67;--mint:#006657;--panel:white;--line:#bac9d9;--ink:white}}
+*{box-sizing:border-box}body{margin:0 auto;width:min(1140px,91vw);background:var(--bg);color:var(--fg);font:1rem/1.6 system-ui,sans-serif}
+header,footer,nav,.start{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+header{padding:24px 0;border-bottom:1px solid var(--line);justify-content:space-between}
+.brand{font-size:1.55rem;font-weight:720;letter-spacing:-.05em;display:flex;gap:10px;align-items:center}
+a{color:var(--mint);text-underline-offset:.25em}a:focus-visible{outline:3px solid var(--mint);outline-offset:6px}
+main{padding:clamp(38px,7vw,100px) 0}
+.lead{display:grid;grid-template-columns:1fr 1.15fr;align-items:center;gap:4%}
+.eyebrow{font:600 .85rem ui-monospace,monospace;color:var(--mint);letter-spacing:.06em}
+h1{font-size:clamp(2.4rem,4.7vw,4rem);line-height:1.08;letter-spacing:-.05em;margin:.32em 0}
+h2{font-size:clamp(1.5rem,3vw,2.1rem);letter-spacing:-.03em;line-height:1.2}
+p,footer{color:var(--sub)}.intro{font-size:1.15rem;max-width:43ch;margin:1.2em 0 1.6em}
+.start a:first-child{background:var(--mint);color:var(--ink);border-radius:8px;font-weight:700;text-decoration:none;padding:12px 19px}
+.preview{display:block;width:100%;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 50px #0002}
+ol{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;list-style:none;padding:3rem 0 2rem}li{min-width:0;border-top:1px solid var(--line);padding-top:1em}
+b{color:var(--mint);font-family:monospace;margin-right:8px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:1.25em}
+footer{padding:1.5em 0 3em;border-top:1px solid var(--line);font-size:.92rem;justify-content:space-between}
+@media(max-width:850px){.lead,ol{grid-template-columns:1fr;gap:24px}.intro{max-width:60ch}ol{gap:4px}header{gap:10px}nav{gap:16px}.start{gap:14px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><img width="39" height="39" src="images/logo.svg" alt=""> RoAudit</div>
+<nav aria-label="Main"><a href="#start">Get started</a><a href="example/comparison.html">Compare scans</a></nav></header>
+<main>
+<section class="lead">
+<div><span class="eyebrow">ROBLOX · LUAU · 0.1.0-rc.1</span>
+<h1>What changed in your Luau project?</h1>
+<p class="intro">Find new listeners inside frame callbacks, repeated hierarchy scans and circular imports. Review the exact lines, see a possible fix and keep your code on your machine.</p>
+<div class="start"><a href="example/report.html">Explore a real report →</a><a href="example/report.md">Read the summary</a></div></div>
+<a href="example/report.html"><img class="preview" src="images/report-1440.png" width="1440" style="height:auto" alt="Open the Harbor report with ten findings in seven files"></a>
+</section>
+<ol><li><b>01</b><strong>Start where you are</strong><p>Save a JSON scan on your main branch. Bring the same settings to your next review.</p></li>
+<li><b>02</b><strong>Filter for new findings</strong><p>Check severity, confidence and effort. Open a row to see when the advice applies.</p></li>
+<li><b>03</b><strong>Verify in Studio</strong><p>Measure runtime impact on the devices your players use. Static checks cannot predict FPS or memory use.</p></li></ol>
+<section id="start"><h2>Try Harbor from the source folder</h2>
+<p>Use Python 3.11 or newer from the extracted repository. No project configuration or package installation is required.</p>
+<pre><code>cd src
+python -m roaudit scan ../examples/Harbor --project ../examples/Harbor/default.project.json --html ../report.html
+cd ..</code></pre>
+<p>Open report.html locally. Harbor deliberately includes ten findings. Use it for review only. For the Windows desktop package, see START.txt in the portable distribution.</p>
+<p>Keep reports private. They identify relative file paths and project structure. For configuration and known limits, read the repository README and rule reference.</p></section>
+</main><footer><span>RoAudit · MIT · Independent community tooling</span><a href="example/report.json">Explore the JSON format</a></footer>
+</body></html>

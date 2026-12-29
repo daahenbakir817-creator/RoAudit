@@ -1,0 +1,405 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "columnKind": "unicodeCodePoints",
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "toolExecutionNotifications": []
+        }
+      ],
+      "results": [
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "client/Beacon.client.luau"
+                },
+                "region": {
+                  "startColumn": 20,
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "A RunService callback calls GetDescendants(). For a fixed hierarchy, take one snapshot before connecting. For changing trees, track additions and removals or reduce the scan frequency. Profile a representative scene."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "ee6f93e82f65d93c857e774e4bd9cef4dd90737263daf64d6ee454c74d5f3c5f"
+          },
+          "ruleId": "RA101"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "client/Beacon.client.luau"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "A RunService callback connects a listener and discards the connection. For a persistent signal, connect once outside the frame loop. Keep the handle and disconnect it when the owner stops."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "bd9db43681c9cd654c4b39234805dc40e210b689ca3f290d5866373fdb7f4009"
+          },
+          "ruleId": "RA201"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "client/Beacon.client.luau"
+                },
+                "region": {
+                  "startColumn": 20,
+                  "startLine": 18
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "A render callback uses task.wait or WaitForChild. Resolve dependencies before binding. Handle timeouts and streamed-out instances. Use elapsed frame time to schedule work instead of sleeping in the callback."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "f8413008d9041d301a63969d1f827268912dac4d490a01992eb9f4911c10ad66"
+          },
+          "ruleId": "RA304"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "client/Board.client.lua"
+                },
+                "region": {
+                  "startColumn": 16,
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Code immediately accesses the result of WaitForChild with a numeric timeout. Store the result and handle a missing child explicitly. Decide whether to retry, load a fallback or skip this update."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "25a2b836a1b2a7e7294d445a1c68c36e1365fd58a00ab46fcd89fad953cdc3c7"
+          },
+          "ruleId": "RA305"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "client/Board.client.lua"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "The script calls the global wait, spawn or delay function. Consider task.wait, task.defer for deferred spawn, or task.delay. Check timing, callback arguments and return values before migrating. task.spawn resumes immediately."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "621bd5801077cefc3791da7aedf1367505c8d6fc69e6890c03730d64414d6761"
+          },
+          "ruleId": "RA301"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "shared/Berths.luau"
+                },
+                "region": {
+                  "startColumn": 18,
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "An initialization-time require participates in a static cycle. \u2192 shared/Schedule.luau Extract shared definitions into an independent module or inject a dependency after initialization."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "86c579f11594594a747f8dbc2e769a2bdcf9c012bc008b553237b1d293d63f0d"
+          },
+          "ruleId": "RA401"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "shared/Palette.luau"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "The same explicit key occurs more than once in one table constructor. Check which value was intended. Remove the duplicate or give distinct fields different keys. Preserve any necessary side effects."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "c1aaaae420d2ed96b6dbf6f0a0ab03a02a6f63aaa12961c289629cf13cbcc4f8"
+          },
+          "ruleId": "RA303"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "shared/Schedule.luau"
+                },
+                "region": {
+                  "startColumn": 16,
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "An initialization-time require participates in a static cycle. \u2192 shared/Berths.luau Extract shared definitions into an independent module or inject a dependency after initialization."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "8e452432c663cee2dde99572c7b1e8d370fb907c1141cb252d96574adb4fb9db"
+          },
+          "ruleId": "RA401"
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "client/Beacon.client.luau"
+                },
+                "region": {
+                  "startColumn": 18,
+                  "startLine": 13
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "A RunService callback calls Instance.new(). Measure instance counts first. For one persistent visual, create it once, update it and destroy it when its owner stops."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "1b5ac48a0b9e04b9dfdc9f732a397114496f0d28c2ebd6f467d5b81aa1e0c5c4"
+          },
+          "ruleId": "RA102"
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server/Queue.server.luau"
+                },
+                "region": {
+                  "startColumn": 21,
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "The loop calls table.remove(list, 1) on an outer variable. For a fixed batch, process entries in order and clear the table once. For a live queue, track head and tail indices and release consumed references."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "5afc14524856ddd70a0c2138dc6437c9089c778be4dc7e6ac65e060d9ff4e79d"
+          },
+          "ruleId": "RA103"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "name": "RoAudit",
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "A RunService callback calls GetDescendants()."
+              },
+              "help": {
+                "text": "Each call builds a list of the entire subtree. Its cost can grow as your world grows. For a fixed hierarchy, take one snapshot before connecting. For changing trees, track additions and removals or reduce the scan frequency. Profile a representative scene."
+              },
+              "id": "RA101",
+              "shortDescription": {
+                "text": "Tree traversal in a frame callback"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "A RunService callback calls Instance.new()."
+              },
+              "help": {
+                "text": "Repeated allocation and disposal can add work. Surviving instances may accumulate. Measure instance counts first. For one persistent visual, create it once, update it and destroy it when its owner stops."
+              },
+              "id": "RA102",
+              "shortDescription": {
+                "text": "Instance creation in a frame callback"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "The loop calls table.remove(list, 1) on an outer variable."
+              },
+              "help": {
+                "text": "Removing the first element shifts the remaining entries. Draining a large array this way can take quadratic work. For a fixed batch, process entries in order and clear the table once. For a live queue, track head and tail indices and release consumed references."
+              },
+              "id": "RA103",
+              "shortDescription": {
+                "text": "Front removal inside a loop"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "A RunService callback connects a listener and discards the connection."
+              },
+              "help": {
+                "text": "If the signal survives, successive callbacks may leave multiple listeners active and retain their captured values. For a persistent signal, connect once outside the frame loop. Keep the handle and disconnect it when the owner stops."
+              },
+              "id": "RA201",
+              "shortDescription": {
+                "text": "Discarded connection in a frame callback"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "The script calls the global wait, spawn or delay function."
+              },
+              "help": {
+                "text": "Roblox deprecates these scheduling globals. The task library offers more explicit control over when work resumes. Consider task.wait, task.defer for deferred spawn, or task.delay. Check timing, callback arguments and return values before migrating. task.spawn resumes immediately."
+              },
+              "id": "RA301",
+              "shortDescription": {
+                "text": "Legacy scheduler call"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "The function's decision count exceeds the configured complexity threshold."
+              },
+              "help": {
+                "text": "The score starts at one and adds a point per condition, loop and short-circuit operator. More branches can make behavior harder to test. Test the branches, then extract coherent decisions into small functions. For repeated equality checks over fixed keys, consider a lookup table."
+              },
+              "id": "RA302",
+              "shortDescription": {
+                "text": "Function above complexity limit"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "The same explicit key occurs more than once in one table constructor."
+              },
+              "help": {
+                "text": "Only one value can survive for this key. An entry may silently disappear. Check which value was intended. Remove the duplicate or give distinct fields different keys. Preserve any necessary side effects."
+              },
+              "id": "RA303",
+              "shortDescription": {
+                "text": "Repeated literal table key"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "A render callback uses task.wait or WaitForChild."
+              },
+              "help": {
+                "text": "A suspended callback can resume with stale frame state while subsequent updates are already running. Resolve dependencies before binding. Handle timeouts and streamed-out instances. Use elapsed frame time to schedule work instead of sleeping in the callback."
+              },
+              "id": "RA304",
+              "shortDescription": {
+                "text": "Possible yield in a render callback"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Code immediately accesses the result of WaitForChild with a numeric timeout."
+              },
+              "help": {
+                "text": "If the child does not arrive in time, Roblox returns nil. Indexing that result or calling a method on it can stop this thread. Store the result and handle a missing child explicitly. Decide whether to retry, load a fallback or skip this update."
+              },
+              "id": "RA305",
+              "shortDescription": {
+                "text": "Unchecked WaitForChild timeout"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "An initialization-time require participates in a static cycle."
+              },
+              "help": {
+                "text": "If both modules initialize through these imports, one may try to load a module still initializing. Inspect the module links. Extract shared definitions into an independent module or inject a dependency after initialization."
+              },
+              "id": "RA401",
+              "shortDescription": {
+                "text": "Circular module dependency"
+              }
+            }
+          ],
+          "version": "0.1.0rc1"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

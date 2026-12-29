@@ -9,126 +9,180 @@ from .syntax.parser import ParsedChunk
 
 
 def _rule(
-    name: str, category: str, severity: str, confidence: str, effort: str, *,
-    description: str, explanation: str, fix: str, before: str, after: str, limitation: str,
+    name: str,
+    category: str,
+    severity: str,
+    confidence: str,
+    effort: str,
+    *,
+    description: str,
+    explanation: str,
+    fix: str,
+    before: str,
+    after: str,
+    limitation: str,
 ) -> dict[str, str]:
     return {
-        "name": name, "category": category, "severity": severity, "confidence": confidence,
-        "effort": effort, "description": description, "explanation": explanation,
-        "fix": fix, "before": before, "after": after, "limitation": limitation,
+        "name": name,
+        "category": category,
+        "severity": severity,
+        "confidence": confidence,
+        "effort": effort,
+        "description": description,
+        "explanation": explanation,
+        "fix": fix,
+        "before": before,
+        "after": after,
+        "limitation": limitation,
     }
 
 
 RULES = {
     "RA101": _rule(
-        "Tree traversal in a frame callback", "Performance", "warning", "medium", "medium",
+        "Tree traversal in a frame callback",
+        "Performance",
+        "warning",
+        "medium",
+        "medium",
         description="A RunService callback calls GetDescendants().",
         explanation="Each call builds a list of the entire subtree. Its cost can grow as your world grows.",
         fix="For a fixed hierarchy, take one snapshot before connecting. For changing trees, track "
-            "additions and removals or reduce the scan frequency. Profile a representative scene.",
+        "additions and removals or reduce the scan frequency. Profile a representative scene.",
         before="run.Heartbeat:Connect(function()\n    update(root:GetDescendants())\nend)",
         after="-- Only for a fixed tree\nlocal parts = root:GetDescendants()\n"
-              "run.Heartbeat:Connect(function()\n    update(parts)\nend)",
+        "run.Heartbeat:Connect(function()\n    update(parts)\nend)",
         limitation="The receiver type, tree size and existing throttling are unknown.",
     ),
     "RA102": _rule(
-        "Instance creation in a frame callback", "Performance", "info", "medium", "medium",
+        "Instance creation in a frame callback",
+        "Performance",
+        "info",
+        "medium",
+        "medium",
         description="A RunService callback calls Instance.new().",
         explanation="Repeated allocation and disposal can add work. Surviving instances may accumulate.",
         fix="Measure instance counts first. For one persistent visual, create it once, update it "
-            "and destroy it when its owner stops.",
+        "and destroy it when its owner stops.",
         before='run.Heartbeat:Connect(function()\n    draw(Instance.new("Part"))\nend)',
         after='local part = Instance.new("Part")\nlocal connection = run.Heartbeat:Connect(function()\n'
-              '    draw(part)\nend)\nowner.Destroying:Once(function()\n'
-              '    connection:Disconnect()\n    part:Destroy()\nend)',
+        "    draw(part)\nend)\nowner.Destroying:Once(function()\n"
+        "    connection:Disconnect()\n    part:Destroy()\nend)",
         limitation="Conditions may limit allocations. Some effects need separate instances.",
     ),
     "RA103": _rule(
-        "Front removal inside a loop", "Performance", "info", "medium", "medium",
+        "Front removal inside a loop",
+        "Performance",
+        "info",
+        "medium",
+        "medium",
         description="The loop calls table.remove(list, 1) on an outer variable.",
         explanation="Removing the first element shifts the remaining entries. Draining a large "
-                    "array this way can take quadratic work.",
+        "array this way can take quadratic work.",
         fix="For a fixed batch, process entries in order and clear the table once. For a live "
-            "queue, track head and tail indices and release consumed references.",
+        "queue, track head and tail indices and release consumed references.",
         before="while #jobs > 0 do\n    work(table.remove(jobs, 1))\nend",
         after="-- A fixed batch that work() does not mutate\nfor _, job in ipairs(jobs) do\n"
-              "    work(job)\nend\ntable.clear(jobs)",
+        "    work(job)\nend\ntable.clear(jobs)",
         limitation="Small arrays may be fine. The loop may exit early or process different tables.",
     ),
     "RA201": _rule(
-        "Discarded connection in a frame callback", "Resources", "warning", "medium", "small",
+        "Discarded connection in a frame callback",
+        "Resources",
+        "warning",
+        "medium",
+        "small",
         description="A RunService callback connects a listener and discards the connection.",
         explanation="If the signal survives, successive callbacks may leave multiple listeners "
-                    "active and retain their captured values.",
+        "active and retain their captured values.",
         fix="For a persistent signal, connect once outside the frame loop. Keep the handle and "
-            "disconnect it when the owner stops.",
+        "disconnect it when the owner stops.",
         before="run.Heartbeat:Connect(function()\n    button.Activated:Connect(selectItem)\nend)",
         after="local handle = button.Activated:Connect(selectItem)\n"
-              "owner.Destroying:Once(function()\n    handle:Disconnect()\nend)",
+        "owner.Destroying:Once(function()\n    handle:Disconnect()\nend)",
         limitation="Custom signals and short-lived owners can clean up automatically. Verify the "
-                   "listener lifetime before changing it.",
+        "listener lifetime before changing it.",
     ),
     "RA301": _rule(
-        "Legacy scheduler call", "Roblox", "warning", "high", "small",
+        "Legacy scheduler call",
+        "Roblox",
+        "warning",
+        "high",
+        "small",
         description="The script calls the global wait, spawn or delay function.",
         explanation="Roblox deprecates these scheduling globals. The task library offers more "
-                    "explicit control over when work resumes.",
+        "explicit control over when work resumes.",
         fix="Consider task.wait, task.defer for deferred spawn, or task.delay. Check timing, "
-            "callback arguments and return values before migrating. task.spawn resumes immediately.",
+        "callback arguments and return values before migrating. task.spawn resumes immediately.",
         before="wait(1)\nspawn(refresh)\ndelay(2, stop)",
         after="task.wait(1)\ntask.defer(refresh)\ntask.delay(2, stop)",
-        limitation="Assumes the standard Roblox environment. Custom environments can replace globals.",
+        limitation="Direct setfenv calls disable this check for that file. Indirect replacements can still change globals.",
     ),
     "RA302": _rule(
-        "Function above complexity limit", "Quality", "info", "high", "large",
+        "Function above complexity limit",
+        "Quality",
+        "info",
+        "high",
+        "large",
         description="The function's decision count exceeds the configured complexity threshold.",
         explanation="The score starts at one and adds a point per condition, loop and short-circuit "
-                    "operator. More branches can make behavior harder to test.",
+        "operator. More branches can make behavior harder to test.",
         fix="Test the branches, then extract coherent decisions into small functions. For repeated "
-            "equality checks over fixed keys, consider a lookup table.",
-        before='-- Example with a low limit\nlocal function points(rank)\n'
-               '    if rank == "gold" then return 3 end\n    if rank == "silver" then return 2 end\n'
-               '    return 0\nend',
-        after='local scores = {gold = 3, silver = 2}\nlocal function points(rank)\n'
-              '    return scores[rank] or 0\nend',
+        "equality checks over fixed keys, consider a lookup table.",
+        before="-- Example with a low limit\nlocal function points(rank)\n"
+        '    if rank == "gold" then return 3 end\n    if rank == "silver" then return 2 end\n'
+        "    return 0\nend",
+        after="local scores = {gold = 3, silver = 2}\nlocal function points(rank)\n"
+        "    return scores[rank] or 0\nend",
         limitation="The count is structural. A clear dispatcher can score highly. Nested functions "
-                   "are scored separately.",
+        "are scored separately.",
     ),
     "RA303": _rule(
-        "Repeated literal table key", "Quality", "warning", "high", "small",
+        "Repeated literal table key",
+        "Quality",
+        "warning",
+        "high",
+        "small",
         description="The same explicit key occurs more than once in one table constructor.",
         explanation="Only one value can survive for this key. An entry may silently disappear.",
         fix="Check which value was intended. Remove the duplicate or give distinct fields "
-            "different keys. Preserve any necessary side effects.",
+        "different keys. Preserve any necessary side effects.",
         before='local speed = {walk = 8, ["walk"] = 16}',
         after="local speed = {walk = 8, run = 16}",
         limitation="Checks plain strings, identifiers, booleans and simple decimal integers. "
-                   "Computed keys and implicit array indices are excluded.",
+        "Computed keys and implicit array indices are excluded.",
     ),
     "RA304": _rule(
-        "Possible yield in a render callback", "Roblox", "warning", "medium", "medium",
+        "Possible yield in a render callback",
+        "Roblox",
+        "warning",
+        "medium",
+        "medium",
         description="A render callback uses task.wait or WaitForChild.",
         explanation="A suspended callback can resume with stale frame state while subsequent "
-                    "updates are already running.",
+        "updates are already running.",
         fix="Resolve dependencies before binding. Handle timeouts and streamed-out instances. "
-            "Use elapsed frame time to schedule work instead of sleeping in the callback.",
+        "Use elapsed frame time to schedule work instead of sleeping in the callback.",
         before='run.PreRender:Connect(function()\n    draw(root:WaitForChild("Marker"))\nend)',
         after='local marker = root:WaitForChild("Marker", 5)\nif marker then\n'
-              '    run.PreRender:Connect(function()\n        if marker.Parent == root then draw(marker) end\n'
-              '    end)\nend',
+        "    run.PreRender:Connect(function()\n        if marker.Parent == root then draw(marker) end\n"
+        "    end)\nend",
         limitation="A present child returns immediately. The receiver can also be a custom object.",
     ),
     "RA305": _rule(
-        "Unchecked WaitForChild timeout", "Roblox", "warning", "medium", "small",
+        "Unchecked WaitForChild timeout",
+        "Roblox",
+        "warning",
+        "medium",
+        "small",
         description="Code immediately accesses the result of WaitForChild with a numeric timeout.",
         explanation="If the child does not arrive in time, Roblox returns nil. Indexing that "
-                    "result or calling a method on it can stop this thread.",
+        "result or calling a method on it can stop this thread.",
         fix="Store the result and handle a missing child explicitly. Decide whether to retry, "
-            "load a fallback or skip this update.",
+        "load a fallback or skip this update.",
         before='root:WaitForChild("Marker", 5):Destroy()',
         after='local marker = root:WaitForChild("Marker", 5)\nif marker then\n    marker:Destroy()\nend',
-        limitation="The child may already exist or a custom method may guarantee a value. "
-                   "Only literal numeric timeouts and direct accesses are checked.",
+        limitation="Only direct accesses with literal numeric timeouts are checked. The child may already "
+        "exist. Direct inline pcall and xpcall callbacks are excluded.",
     ),
 }
 
@@ -203,8 +257,11 @@ def _run_service(expr: n.Node, changed: set[str]) -> bool:
     if not isinstance(receiver, n.MethodCall) or receiver.name != "GetService" or len(receiver.args) != 1:
         return False
     key = _resolve(receiver.args[0])
-    return (isinstance(key, n.String) and key.value == "RunService"
-            and _global_name(receiver.object, changed) == "game")
+    return (
+        isinstance(key, n.String)
+        and key.value == "RunService"
+        and _global_name(receiver.object, changed) == "game"
+    )
 
 
 def _callbacks(chunk: ParsedChunk, changed: set[str]) -> dict[n.Function, bool]:
@@ -253,7 +310,7 @@ def _duplicate_keys(table: n.Table, source: str) -> Iterator[n.TableItem]:
         key = n.strip_parens(item.key) if item.key else None
         if item.name is not None:
             value = ("string", item.name)
-        elif isinstance(key, n.String) and "\\" not in source[key.offset:key.end]:
+        elif isinstance(key, n.String) and "\\" not in source[key.offset : key.end]:
             # Luau strings are byte sequences. Don't equate decoded byte escapes
             # with source Unicode code points.
             value = ("string", key.value)
@@ -268,9 +325,7 @@ def _duplicate_keys(table: n.Table, source: str) -> Iterator[n.TableItem]:
         seen.add(value)
 
 
-def _frame_issues(
-    func: n.Function, render: bool, changed: set[str]
-) -> Iterator[tuple[str, n.Node]]:
+def _frame_issues(func: n.Function, render: bool, changed: set[str]) -> Iterator[tuple[str, n.Node]]:
     for call in _scope(func):
         if isinstance(call, n.MethodCall):
             if call.name == "GetDescendants" and not call.args:
@@ -296,7 +351,22 @@ def _dereferenced(expr: n.Node) -> bool:
     return isinstance(parent, (n.Member, n.Index, n.MethodCall)) and parent.object is expr
 
 
-def analyze(chunk: ParsedChunk, max_complexity: int = 15, *, scores=None, changed=None) -> Iterator[tuple[str, n.Node]]:
+def _protected(node: n.Node, changed: set[str]) -> bool:
+    owner = next((p for p in node.ancestors() if isinstance(p, n.Function)), None)
+    if owner is None:
+        return False
+    parent = owner.parent
+    return (
+        isinstance(parent, n.Call)
+        and parent.args
+        and parent.args[0] is owner
+        and _global_name(parent.func, changed) in {"pcall", "xpcall"}
+    )
+
+
+def analyze(
+    chunk: ParsedChunk, max_complexity: int = 15, *, scores=None, changed=None
+) -> Iterator[tuple[str, n.Node]]:
     """Emit (rule ID, source node) pairs. Filtering belongs to the project layer."""
     if changed is None:
         changed = changed_globals(chunk)
@@ -311,13 +381,26 @@ def analyze(chunk: ParsedChunk, max_complexity: int = 15, *, scores=None, change
         for item in _duplicate_keys(table, chunk.source):
             yield "RA303", item
     for call in chunk.all(n.MethodCall):
-        if (call.name == "WaitForChild" and len(call.args) == 2
-                and isinstance(n.strip_parens(call.args[1]), n.Number) and _dereferenced(call)):
+        if (
+            call.name == "WaitForChild"
+            and len(call.args) == 2
+            and isinstance(n.strip_parens(call.args[1]), n.Number)
+            and _dereferenced(call)
+            and not _protected(call, changed)
+        ):
             yield "RA305", call
+    custom_env = any(
+        isinstance(n.strip_parens(call.func), n.Name) and n.strip_parens(call.func).name == "setfenv"
+        for call in chunk.all(n.Call)
+    )
     for call in chunk.all(n.Call):
         target = n.strip_parens(call.func)
-        if _global_name(target, changed) in _LEGACY:
+        if not custom_env and _global_name(target, changed) in _LEGACY:
             yield "RA301", call
-        elif (isinstance(target, n.Member) and target.name == "remove"
-              and _global_name(target.object, changed) == "table" and _in_repeating_loop(call)):
+        elif (
+            isinstance(target, n.Member)
+            and target.name == "remove"
+            and _global_name(target.object, changed) == "table"
+            and _in_repeating_loop(call)
+        ):
             yield "RA103", call

@@ -228,6 +228,8 @@
     const rule = rules[f.rule];
     const label = el("span", "issueName", rule.name);
     const info = el("span", "rule", el("code", "", f.rule), " · " + rule.category);
+    if (f.score) info.append(" · Score " + f.score + " · Limit " + report.max_complexity);
+    if (f.target) info.append(" → ", el("bdi", "", f.target));
     if (f.status === "new" || f.status === "resolved") info.append(el("small", f.status, title(f.status)));
     const badge = el("span", "badge " + rule.severity, icon(rule.severity), title(rule.severity));
     const details = el("details", "issue",
@@ -313,7 +315,7 @@
           && (!severity || r.severity === severity)
           && (!confidence || r.confidence === confidence)
           && (!state.quick || (r.confidence === "high" && r.effort === "small"))
-          && (!query || includes(query, f.path, f.rule, r.name, r.category, r.description));
+          && (!query || includes(query, f.path, f.target ?? "", f.rule, r.name, r.category, r.description));
       });
       row = findingRow;
       noun = change === "resolved" ? "resolved finding" : "finding";
