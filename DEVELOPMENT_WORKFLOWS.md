@@ -45,6 +45,19 @@ Tests are in `tests/test_regressions.py` as `test_d1...`.
 | D23 | Clean-up after `Disconnect()` and deeper caches reported as every frame | Only simple guards were followed | Follow both | Read every warning in real games |
 | D24 | A hidden backdoor and four games that can wipe saved data gave no finding | The rules looked for tidy code, not for harm | New checks RA310, RA502 and RA503 | Ask developers what hurts them most |
 | D25 | 98% of findings were suggestions | Everything was listed as equal | Problems first, suggestions on request | Judge the first screen, not the rule list |
+| D26 | Two copied purchase handlers not reported in a place file | Copies were skipped entirely | Copies keep taking part in project checks | Test each project check with copies |
+| D27 | Scripts in package folders skipped without a word | Only the plugin counted them | Say what was skipped | Never let less coverage look like a clean result |
+| D28 | Thousands of scripts with one name took minutes | Unique names were searched from 1 each time | Remember the next number | Timed test with a realistic large game |
+| D29 | Hostile place files caused tracebacks or large memory use | Trusted sizes, encodings and depth | Limits before allocation | Fuzz every reader |
+| D30 | Copies named "Door 1.1" not recognized | The name was split on every dot | Compare the script kind only | Use names that people really choose |
+| D31 | Printing or echoing a client value counted as a check | Joining text and `FireClient` were seen as validation | Treat them as neutral | Same as D22 |
+| D32 | Data stores in globals not recognized | Only locals and fields were followed | Follow variables that only receive a store | Include beginner style |
+| D33 | Listeners on remotes and doors inside `PlayerAdded` missed | Only events of the service itself counted | Follow fixed paths inside a service and spawned functions | Same |
+| D34 | Throttled code reported as every frame | An early `return` was not seen as a condition | Recognize a time comparison | Test both ways to write a guard |
+| D35 | Plugin and command line differed for copies, escapes and number notation | Parity ran only on folders | Parity also compares place files | Compare every mode |
+| D36 | The plugin said "Nothing found" after reading nothing | An empty list was treated as a result | Separate messages for stopped, unreadable and empty | Same as D27 |
+| D37 | Closing one page stopped the app for another | Pages were not told apart | Count open pages | Test with two pages |
+| D38 | An unsigned program and a dropped file name with `&` are unsafe on Windows | Batch files and unsigned programs have limits | Only the signed Python starts, without arguments | Test on a PC with application control |
 
 ## Lessons
 

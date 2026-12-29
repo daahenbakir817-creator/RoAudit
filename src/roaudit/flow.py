@@ -159,6 +159,19 @@ class Functions:
             return found if isinstance(found, n.Function) else None
         return None
 
+    def _spawned(self, node: n.Node) -> n.Function | None:
+        if not isinstance(node, n.Call) or not node.args:
+            return None
+        func = n.strip_parens(node.func)
+        starts = isinstance(func, n.Name) and func.binding is None and func.name == "spawn"
+        if isinstance(func, n.Member) and isinstance(func.object, n.Name) and func.object.name == "task":
+            starts = func.name in {"spawn", "defer", "delay"}
+        return (
+            self.find(node.args[-1] if starts and func.name == "delay" else node.args[0])
+            if starts
+            else None
+        )
+
     def _field(self, owner: n.Node, name: str) -> n.Node | None:
         options = self._fields.get(name, [])
         if len(options) != 1:
@@ -167,13 +180,18 @@ class Functions:
         is_self = key is not None and len(key) == 2 and key[0] == "self"
         return options[0][1] if key is not None and (is_self or key == options[0][0]) else None
 
-    def reachable(self, roots: Iterable[n.Function]) -> list[n.Function]:
-        """The given functions plus local helpers they call unconditionally, each once."""
+    def reachable(self, roots: Iterable[n.Function], spawned: bool = False) -> list[n.Function]:
+        """The given functions plus local helpers they call unconditionally, each once.
+
+        With spawned, also functions handed to task.spawn, task.defer and task.delay.
+        """
         order = list(dict.fromkeys(roots))
         seen = set(order)
         for current in order:  # Grows while iterating.
             for node in scope(current):
                 helper = self.called(node)
+                if helper is None and spawned:
+                    helper = self._spawned(node)
                 if helper is not None and helper not in seen and always_runs(node, current):
                     seen.add(helper)
                     order.append(helper)
@@ -192,7 +210,21 @@ def always_runs(node: n.Node, func: n.Function) -> bool:
             return False
         if isinstance(parent, n.Binary) and parent.op in {"and", "or"} and child is not parent.left:
             return False
+        if isinstance(parent, n.Block) and _throttled(parent, child):
+            return False
         child = parent
+    return False
+
+
+def _throttled(block: n.Block, child: n.Node) -> bool:
+    """True after ``if now - last < 1 then return end``, which skips most runs."""
+    for stat in block.body[:12]:
+        if stat is child:
+            break
+        if isinstance(stat, n.If) and stat.blocks[0].body and isinstance(stat.blocks[0].body[-1], n.Return):
+            cond = n.strip_parens(stat.conds[0])
+            if isinstance(cond, n.Binary) and cond.op in {"<", ">", "<=", ">="}:
+                return True
     return False
 
 

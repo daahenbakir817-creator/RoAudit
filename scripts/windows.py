@@ -16,17 +16,13 @@ from roaudit import __version__
 
 SHA256 = "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
 START = r"""@echo off
-rem Opens RoAudit in your browser. You can also drop a place file or project folder on this file.
+rem Opens RoAudit in your browser.
 if not exist "%~dp0runtime\pythonw.exe" (
   echo Extract the whole ZIP file first, then start RoAudit from the extracted folder.
   pause
   exit /b 1
 )
-if "%~1"=="" (
-  start "" "%~dp0runtime\pythonw.exe" -B -m roaudit app
-) else (
-  start "" "%~dp0runtime\pythonw.exe" -B -m roaudit app -- "%~f1"
-)
+start "" "%~dp0runtime\pythonw.exe" -B -m roaudit app
 """
 COMMAND = '@"%~dp0..\\runtime\\python.exe" -B -m roaudit %*\n'
 README = f"""RoAudit {__version__} for Windows
@@ -36,7 +32,6 @@ README = f"""RoAudit {__version__} for Windows
 3. Drop your place file (.rbxl or .rbxlx) on the page. In Roblox Studio you can save your game
    as a file through the File menu.
 
-You can also drop a place file or a Rojo project folder on "Start RoAudit" itself.
 Everything stays on this computer. RoAudit reads files and never changes them. To remove
 RoAudit, delete this folder.
 

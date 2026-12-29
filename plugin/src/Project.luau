@@ -7,7 +7,8 @@ local Project = {}
 
 local CONTAINERS = {
 	"Workspace", "ReplicatedFirst", "ReplicatedStorage", "ServerScriptService", "ServerStorage",
-	"StarterGui", "StarterPack", "StarterPlayer", "SoundService", "Lighting", "Teams", "TextChatService",
+	"StarterGui", "StarterPack", "StarterPlayer", "SoundService", "Lighting", "Teams", "TextChatService", "Chat",
+	"TestService",
 }
 local CLIENT = { StarterPlayer = true, StarterGui = true, StarterPack = true, ReplicatedFirst = true }
 -- Installed by Wally or pesde. Findings there belong to someone else.

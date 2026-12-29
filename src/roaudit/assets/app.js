@@ -36,7 +36,8 @@
   function present(answer) {
     html = answer.html;
     show("report");
-    $("title").textContent = answer.name;
+    $("title").textContent = [answer.name, ...answer.notes].join("  ·  ");
+    $("title").title = $("title").textContent;
     document.title = answer.name + " · RoAudit";
     if (frameUrl) URL.revokeObjectURL(frameUrl);
     frameUrl = URL.createObjectURL(new Blob([html], { type: "text/html" }));
@@ -190,9 +191,11 @@
   };
 
   // Tell the app that the page is still open, so it can close itself afterwards.
-  setInterval(() => fetch("alive", { method: "POST" }).catch(() => {}), 30_000);
-  addEventListener("pagehide", () => navigator.sendBeacon("bye"));
-  addEventListener("pageshow", () => fetch("alive", { method: "POST" }).catch(() => {}));
+  const page = String(crypto.getRandomValues(new Uint32Array(2)));
+  const alive = () => fetch("alive", { method: "POST", body: page }).catch(() => {});
+  setInterval(alive, 30_000);
+  addEventListener("pagehide", () => navigator.sendBeacon("bye", page));
+  addEventListener("pageshow", alive);
 
   const start = JSON.parse($("data").textContent);
   if (start.target) {

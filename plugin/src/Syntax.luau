@@ -317,13 +317,51 @@ function fail(offset: number, message: string): never
 	error({ offset = offset, message = message }, 0)
 end
 
+local ESCAPES = { n = "\n", t = "\t", r = "\r", a = "\a", b = "\b", f = "\f", v = "\v" }
+
+local function decode(body: string): string
+	local parts, at = {}, 1
+	while true do
+		local slash = string.find(body, "\\", at, true)
+		if not slash then
+			table.insert(parts, string.sub(body, at))
+			return table.concat(parts)
+		end
+		table.insert(parts, string.sub(body, at, slash - 1))
+		local mark = string.sub(body, slash + 1, slash + 1)
+		local digits = string.match(body, "^%d%d?%d?", slash + 1)
+		local hex = string.match(body, "^x(%x%x)", slash + 1)
+		local code = string.match(body, "^u{(%x+)}", slash + 1)
+		if digits then
+			table.insert(parts, utf8.char(tonumber(digits) :: number))
+			at = slash + 1 + #digits
+		elseif hex then
+			table.insert(parts, utf8.char(tonumber(hex, 16) :: number))
+			at = slash + 4
+		elseif code then
+			local value = tonumber(code, 16) :: number
+			table.insert(parts, if value < 0x110000 then utf8.char(value) else "?")
+			at = slash + 4 + #code
+		elseif mark == "z" then
+			at = string.find(body, "%S", slash + 2) or #body + 1
+		else
+			table.insert(parts, ESCAPES[mark] or mark)
+			at = slash + 2
+		end
+	end
+end
+
 local function stringValue(raw: string): (string, boolean)
 	if string.sub(raw, 1, 1) == "[" then
 		local _, open = string.find(raw, "^%[=*%[")
 		local body = string.sub(raw, open :: number + 1, -(open :: number) - 1)
-		return if string.sub(body, 1, 1) == "\n" then string.sub(body, 2) else body, false
+		return if string.sub(body, 1, 1) == "\n" then string.sub(body, 2) else body, string.find(raw, "\\", 1, true) ~= nil
 	end
-	return string.sub(raw, 2, -2), string.find(raw, "\\", 1, true) ~= nil
+	local body = string.sub(raw, 2, -2)
+	if string.find(body, "\\", 1, true) then
+		return decode(body), true
+	end
+	return body, false
 end
 
 local function parseTokens(source: string, tokens: Tokens, braces: { [number]: number }, locate: (number) -> (number, number))

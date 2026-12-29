@@ -79,10 +79,12 @@ local function group(report): { any }
 			rank = 0,
 		})
 	end
-	for _, finding in report.findings do
+	local itemIds = {} -- Two scripts can have the same path.
+	for index, finding in report.findings do
 		local path = displayPath(finding.item.names)
+		itemIds[finding.item.key] = itemIds[finding.item.key] or index
 		local target = if finding.target then displayPath(finding.target.names) else ""
-		local key = `{finding.rule}\0{path}\0{target}\0{finding.scope or 0}`
+		local key = `{finding.rule}\0{path}\0{itemIds[finding.item.key]}\0{target}\0{finding.scope or 0}`
 		local existing = byKey[key]
 		if existing and existing.findings[1].item == finding.item then
 			table.insert(existing.findings, finding)
@@ -178,7 +180,7 @@ function Session.refresh()
 		table.insert(parts, 1, `{fresh} new, {gone} gone since the last scan`)
 	end
 	view.show(visible, group(visible))
-	view.setStatus((if last.stopped then "Stopped early. " else "") .. table.concat(parts, "  ·  "))
+	view.setStatus(table.concat(parts, "  ·  "))
 end
 
 function Session.ignore(item)
@@ -236,6 +238,17 @@ function Session.scan()
 				return stopRequested
 			end,
 		})
+		if report.stopped or #report.files == 0 then
+			-- Reading nothing is not good news, so never show it as an empty result.
+			view.setScanning(false)
+			local reason = if report.stopped
+				then "Stopped before the end." .. (if last then " You still see the results of the scan before." else "")
+				elseif unreadable > 0 then `None of the {unreadable} scripts could be read.`
+				elseif packages > 0 then "All scripts are in package folders, which RoAudit skips."
+				else "There are no scripts in this place yet."
+			view.setStatus(reason)
+			return
+		end
 		addContext(report)
 		local lines = 0
 		for _, file in report.files do
@@ -252,7 +265,7 @@ function Session.scan()
 			table.insert(parts, `{report.suppressed} ignored by comment`)
 		end
 		previous = nil
-		if last and not last.stopped and not report.stopped then
+		if last then
 			previous = {}
 			for _, finding in last.findings do
 				previous[finding.fingerprint] = true
@@ -283,7 +296,7 @@ function Session.diagnose(request)
 		return { diagnostics = {} }
 	end
 	local ok, item, inPackage = pcall(Project.item, instance)
-	if not ok or inPackage or #item.source > 300_000 then
+	if not ok or inPackage or #item.source > 120_000 then
 		return { diagnostics = {} }
 	end
 	local known = cache[instance]

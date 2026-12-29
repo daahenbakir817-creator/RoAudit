@@ -146,7 +146,7 @@
       const fill = el("span");
       fill.style.width = (file.issues / ranked[0].issues * 100) + "%";
       const jump = button("hot", () => select("findings", { path: file.path }, true),
-                          el("span", "truncate", file.instance ? file.instance.split(".").pop() : filename(file.path)), el("span", "track", fill),
+                          el("span", "truncate", file.instance ? filename(file.path).replace(/(\.(client|server|plugin))?\.luau$/, "") : filename(file.path)), el("span", "track", fill),
                           el("strong", "", number(file.issues)));
       jump.title = shown(file.path);
       jump.setAttribute("aria-label", file.path + ", " + count(file.issues, "issue"));

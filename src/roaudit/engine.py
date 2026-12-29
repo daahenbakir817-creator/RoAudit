@@ -21,7 +21,7 @@ MAX_BYTES = 2 * 1024 * 1024
 DEFAULT_COMPLEXITY = 40
 #: A script copied at least this often in a place file is reported.
 MIN_COPIES = 3
-SUPPRESS = re.compile(r"--\s*roaudit-ignore-next-line\s+(RA\d{3})\s+--\s*(\S.*)")
+SUPPRESS = re.compile(r"--\s*roaudit-ignore-next-line\s+(RA\d{3})\s+--\s*(\S.*)", re.ASCII)
 
 
 @dataclass
@@ -87,7 +87,7 @@ def digest(*parts):
 def suppressions(chunk, path, errors):
     ignored = set()
     for offset, text in chunk.comments:
-        if not re.match(r"--\s*roaudit-ignore", text):
+        if not re.match(r"--\s*roaudit-ignore", text, re.ASCII):
             continue
         line, column = chunk.lines.locate(offset)
         match = SUPPRESS.fullmatch(text)
@@ -127,11 +127,18 @@ def _scan_file(source, item, report, ignored, index, limit, emit, shared):
         item["lines"] = text.count("\n") + int(bool(text) and not text.endswith("\n"))
         if source.names is not None:
             # Studio places often hold many copies of one script. Review the first only.
-            key = text, path.rpartition("/")[2].split(".")[1:]
+            kind = re.search(r"(\.client|\.server|\.plugin)?\.luau$", path)[0]
+            key = text, kind, roblox.is_client(path, source.names)
             first = shared["texts"].setdefault(hashlib.sha256(repr(key).encode()).digest(), item)
             if first is not item:
                 item["parsed"] = first["parsed"]
                 first["copies"] = first.get("copies", 1) + 1
+                # A copied purchase handler still competes with the original.
+                shared["receipts"] += [
+                    (path, line, column) for own, line, column in shared["receipts"] if own == first["path"]
+                ]
+                if shared["lines"] is not None:
+                    shared["lines"][path] = text.split("\n")
                 return
         chunk = parse(text)
     except LuauSyntaxError as exc:
@@ -226,7 +233,7 @@ def scan(
     single = location if location.is_file() else None
     root = single.parent if single else location
     is_place = single is not None and place.is_place(single)
-    if single and not is_place and single.suffix not in sources.LUAU:
+    if single and not is_place and single.suffix.lower() not in sources.LUAU:
         raise ValueError("pass a folder, a .lua or .luau file, or a .rbxlx, .rbxl, .rbxmx or .rbxm file")
     if is_place and project:
         raise ValueError("a place or model file already contains its structure and needs no Rojo project")
@@ -243,9 +250,9 @@ def scan(
     errors = []
     if is_place:
         scripts = place.read(single)
-        found = sources.from_scripts(scripts, options.ignore, options.packages, errors)
+        found = sources.from_scripts(scripts, options.ignore, options.packages, errors, notes)
     else:
-        found = sources.folder(root, single, options.ignore, options.packages, errors, MAX_BYTES)
+        found = sources.folder(root, single, options.ignore, options.packages, errors, MAX_BYTES, notes)
     container = single.name if is_place else None
     report, ignored = _review(found, options, mapping, errors, container, excerpts)
     if baseline:
@@ -263,10 +270,10 @@ def scan_files(files, notes=None, excerpts=None):
         notes.append("Using settings from roaudit.toml")
     places = [name for name in files if place.is_place(PurePosixPath(name))]
     mapping = None
-    if len(places) == 1 and not any(name.endswith(sources.LUAU) for name in files):
+    if len(places) == 1 and not any(name.lower().endswith(sources.LUAU) for name in files):
         container = PurePosixPath(places[0]).name
         scripts = place.parse(files[places[0]], PurePosixPath(container).suffix.lower())
-        found = sources.from_scripts(scripts, options.ignore, options.packages, errors)
+        found = sources.from_scripts(scripts, options.ignore, options.packages, errors, notes)
     else:
         name = _project_name(name for name in files if "/" not in name)
         if name:

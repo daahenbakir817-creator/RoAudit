@@ -349,7 +349,9 @@ def _frame_issues(
 def _short_timeout(expr: n.Node) -> bool:
     """False for values such as 9e9, which authors use to wait forever without a warning."""
     try:
-        return isinstance(expr, n.Number) and float(expr.text.replace("_", "")) < 3600
+        text = expr.text.replace("_", "") if isinstance(expr, n.Number) else ""
+        value = int(text, 0) if text[:2].lower() in {"0x", "0b"} else float(text)
+        return value < 3600
     except ValueError:
         return False
 

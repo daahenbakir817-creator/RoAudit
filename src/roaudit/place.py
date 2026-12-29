@@ -27,6 +27,8 @@ EXTENSIONS = (".rbxlx", ".rbxmx", ".rbxl", ".rbxm")
 SCRIPT_CLASSES = {"Script", "LocalScript", "ModuleScript"}
 MAX_FILE = 2 * 1024**3
 MAX_CHUNK = 512 * 1024**2
+MAX_INSTANCES = 4_000_000
+MAX_DEPTH = 1000
 #: Enum.RunContext
 _CLIENT_CONTEXT, _SERVER_CONTEXT, _PLUGIN_CONTEXT = 2, 1, 3
 
@@ -94,18 +96,36 @@ def parse(data: bytes | mmap.mmap, suffix: str) -> list[Script]:
 
 
 def _finish(nodes: list[_Node], is_model: bool) -> list[Script]:
-    scripts, taken = [], set()
-    for node in nodes:
-        names, seen, current = [], set(), node
-        while current is not None:
-            if id(current) in seen:
-                raise PlaceError("the instance hierarchy is damaged")
-            seen.add(id(current))
-            # A service can be renamed, but scripts find it by class.
-            names.append(current.kind if current.parent is None and not is_model else current.name)
+    known: dict[int, tuple[tuple[str, ...], str]] = {}
+
+    def locate(node: _Node) -> tuple[tuple[str, ...], str]:
+        """Names and path of an instance, built on those of its parent."""
+        waiting, current = [], node
+        while current is not None and id(current) not in known:
+            waiting.append(current)
+            if len(waiting) > MAX_DEPTH:
+                raise PlaceError("the instance hierarchy is damaged or nested too deeply")
             current = current.parent
-        script = Script(tuple(reversed(names)), node.kind, node.source, node.context)
-        script.path = _unique_path(script, taken)
+        for item in reversed(waiting):
+            # A service can be renamed, but scripts find it by class.
+            name = item.kind if item.parent is None and not is_model else item.name
+            names, path = known[id(item.parent)] if item.parent is not None else ((), "")
+            known[id(item)] = (*names, name), f"{path}/{_segment(name)}" if path else _segment(name)
+        return known[id(node)]
+
+    scripts, taken, following = [], set(), {}
+    for node in nodes:
+        names, base = locate(node)
+        script = Script(names, node.kind, node.source, node.context)
+        key = base + script.suffix
+        number = following.get(key, 1)
+        path = f"{key}.luau" if number == 1 else f"{base}~{number}{script.suffix}.luau"
+        while path in taken:
+            number += 1
+            path = f"{base}~{number}{script.suffix}.luau"
+        following[key] = number + 1
+        taken.add(path)
+        script.path = path
         scripts.append(script)
     return scripts
 
@@ -116,16 +136,6 @@ def _segment(name: str) -> str:
     if not text.strip(". "):
         text = "".join(f"%{ord(c):02X}" for c in name) or "%"
     return re.sub(r"\.(client|server|plugin)$", r"%2E\1", text)
-
-
-def _unique_path(script: Script, taken: set[str]) -> str:
-    base = "/".join(map(_segment, script.names))
-    path, number = f"{base}{script.suffix}.luau", 1
-    while path in taken:
-        number += 1
-        path = f"{base}~{number}{script.suffix}.luau"
-    taken.add(path)
-    return path
 
 
 def _text(raw: bytes) -> str:
@@ -195,7 +205,7 @@ def _xml(data: bytes | mmap.mmap) -> list[_Node]:
                 pending.append((stack[-1], value.strip()))
             elif kind == "Source":
                 stack[-1].source = value
-            elif value.strip().isdigit():
+            elif value.strip().isascii() and value.strip().isdecimal():
                 stack[-1].context = int(value)
 
     def doctype(*_: object) -> None:
@@ -212,6 +222,8 @@ def _xml(data: bytes | mmap.mmap) -> list[_Node]:
         parser.Parse(b"", True)
     except expat.ExpatError as error:
         raise PlaceError(f"damaged XML at line {error.lineno}") from None
+    except (LookupError, UnicodeError):
+        raise PlaceError("the XML uses an unknown text encoding") from None
     for node, key in pending:
         node.source = shared.get(key)
     return scripts
@@ -322,12 +334,16 @@ class _Binary:
             chunks.setdefault(name, []).append(load)
         types: dict[int, tuple[str, list[int]]] = {}
         nodes: dict[int, _Node] = {}
+        total = 0
         for load in chunks.get(b"INST", []):
             data = load(MAX_CHUNK)
             reader = _Reader(data)
             type_id = reader.number()
             kind = _text(reader.string())
             count = _Reader(data, reader.position + 1).number()
+            total += count
+            if total > MAX_INSTANCES or count * 4 > len(data):
+                raise PlaceError("the file claims more objects than it can hold")
             referents = _referents(data, reader.position + 5, count)
             types[type_id] = kind, referents
             for referent in referents:
@@ -431,7 +447,8 @@ class _Binary:
             elif native_zstd is None:
                 out = zstd.decompress(raw, min(size, limit))
             elif whole:
-                out = native_zstd.decompress(raw)
+                # One extra byte shows that the data is larger than it claims.
+                out = native_zstd.ZstdDecompressor().decompress(raw, max_length=size + 1)
             else:
                 out = native_zstd.ZstdDecompressor().decompress(raw, max_length=limit)
             if whole and len(out) != size:

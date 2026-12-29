@@ -185,6 +185,27 @@ local function place(expr: Node): string?
 end
 Flow.place = place
 
+-- True after `if now - last < 1 then return end`, which skips most runs.
+local function throttled(block: Node, child: Node): boolean
+	for index = 1, math.min(#block.body, 12) do
+		local stat = block.body[index]
+		if stat == child then
+			break
+		end
+		if stat.kind == "If" then
+			local body = stat.blocks[1].body
+			local cond = strip(stat.conds[1])
+			if #body > 0 and body[#body].kind == "Return" and cond.kind == "Binary" then
+				local op = cond.op
+				if op == "<" or op == ">" or op == "<=" or op == ">=" then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
 -- True when no condition stands between a function and a node inside it.
 local function alwaysRuns(node: Node, func: Node): boolean
 	local child, parent = node, node.parent
@@ -197,6 +218,8 @@ local function alwaysRuns(node: Node, func: Node): boolean
 		elseif parent.kind == "IfExpr" and child ~= parent.parts[1] then
 			return false
 		elseif parent.kind == "Binary" and (parent.op == "and" or parent.op == "or") and child ~= parent.left then
+			return false
+		elseif parent.kind == "Block" and throttled(parent, child) then
 			return false
 		end
 		child, parent = parent, parent.parent
@@ -258,8 +281,25 @@ function Flow.functions(chunk)
 		end
 		return nil
 	end
+	local function spawnedBy(node: Node): Node?
+		if node.kind ~= "Call" or #node.args == 0 then
+			return nil
+		end
+		local func = strip(node.func)
+		if func.kind == "Name" and not func.binding and func.name == "spawn" then
+			return self.find(node.args[1])
+		elseif func.kind == "Member" and func.object.kind == "Name" and func.object.name == "task" then
+			if func.name == "delay" then
+				return self.find(node.args[#node.args])
+			elseif func.name == "spawn" or func.name == "defer" then
+				return self.find(node.args[1])
+			end
+		end
+		return nil
+	end
 	-- The given functions plus local helpers they call unconditionally, each once.
-	function self.reachable(roots: { Node }): { Node }
+	-- With spawned, also functions handed to task.spawn, task.defer and task.delay.
+	function self.reachable(roots: { Node }, spawned: boolean?): { Node }
 		local order, seen = {}, {}
 		for _, root in roots do
 			if not seen[root] then
@@ -271,7 +311,7 @@ function Flow.functions(chunk)
 		while index <= #order do
 			local current = order[index]
 			scope(current, function(node)
-				local helper = self.called(node)
+				local helper = self.called(node) or (if spawned then spawnedBy(node) else nil)
 				if helper and not seen[helper] and alwaysRuns(node, current) then
 					seen[helper] = true
 					table.insert(order, helper)

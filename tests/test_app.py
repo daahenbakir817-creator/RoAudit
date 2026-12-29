@@ -133,6 +133,31 @@ class AppTests(unittest.TestCase):
         time.sleep(1.6)
         self.assertTrue(thread.is_alive())
 
+    def test_two_pages_and_malformed_requests(self):
+        app, thread = self.start()
+        original = module.GOODBYE
+        module.GOODBYE = 0.2
+        self.addCleanup(setattr, module, "GOODBYE", original)
+        for page in (b"one", b"two"):
+            self.ask(app, "POST", f"/{app.token}/alive", page)
+        self.ask(app, "POST", f"/{app.token}/bye", b"one")
+        time.sleep(1.2)
+        self.assertTrue(thread.is_alive())
+        for path in ("foo", "*", "/"):
+            response, _ = self.ask(app, "GET", path)
+            self.assertEqual(response.status, 404)
+        response, _ = self.ask(app, "GET", f"/{app.token}")
+        self.assertEqual(response.getheader("Location"), f"/{app.token}/")
+        response, _ = self.ask(app, "POST", f"/{app.token}/scan", b"", **{"Content-Length": "abc"})
+        self.assertEqual(response.status, 413)
+        self.ask(app, "POST", f"/{app.token}/bye", b"two")
+        thread.join(5)
+        self.assertFalse(thread.is_alive())
+
+    def test_file_name_cannot_change_the_page(self):
+        html, _ = module.page(Path("{{script}}<b>.rbxl"))
+        self.assertIn('{"target": "{{script}}\\u003cb>.rbxl"}', html)
+
     def test_unpack(self):
         self.assertEqual(
             unpack(pack("n", [("a\\b.lua", b"1"), ("c", b"")])), ("n", {"a/b.lua": b"1", "c": b""})

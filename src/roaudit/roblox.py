@@ -238,7 +238,9 @@ _SENSITIVE = {
     "Value", "Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "CFrame", "Position", "Team",
     "Parent",
 }  # fmt: skip
-_PERMISSION = re.compile(r"admin|owner|moderator|staff|permission|allowed|authori|rank|creatorid", re.I)
+_PERMISSION = re.compile(
+    r"admin|owner|moderator|staff|permission|allowed|authori|getrank|isingroup|creatorid", re.I
+)
 _CONVERSIONS = {
     "math.floor", "math.ceil", "math.round", "math.abs", "Vector3.new", "CFrame.new",
 }  # fmt: skip
@@ -277,7 +279,7 @@ def _service_listeners(
         if handler is not None:
             handlers.append(handler)
     handlers += _component_setups(chunk, functions)
-    for handler in functions.reachable(handlers):
+    for handler in functions.reachable(handlers, spawned=True):
         for inner in scope(handler):
             if (
                 not isinstance(inner, n.MethodCall)
@@ -290,8 +292,31 @@ def _service_listeners(
             owned = isinstance(signal, n.Member) or (
                 isinstance(signal, n.MethodCall) and signal.name in _SIGNAL_METHODS
             )
-            if owned and service(signal.object, changed) and not guards.once(inner):
+            if owned and _lasting(signal.object, changed) and not guards.once(inner):
                 yield inner
+
+
+def _lasting(expr: n.Node, changed: set[str]) -> bool:
+    """A service, or an object with a fixed name inside one, such as a remote or a door."""
+    for _ in range(32):
+        expr = resolve(expr)
+        if service(expr, changed):
+            return True
+        if isinstance(expr, n.Member):
+            if expr.name in {"Character", "Parent"}:
+                return False
+        elif isinstance(expr, n.Index):
+            if not isinstance(n.strip_parens(expr.key), n.String):
+                return False
+        elif not (
+            isinstance(expr, n.MethodCall)
+            and expr.name in {"WaitForChild", "FindFirstChild"}
+            and expr.args
+            and isinstance(expr.args[0], n.String)
+        ):
+            return False
+        expr = expr.object
+    return False
 
 
 def _component_setups(chunk: ParsedChunk, functions: Functions) -> Iterator[n.Function]:
@@ -384,16 +409,33 @@ def _creates_store(expr: n.Node, changed: set[str]) -> bool:
     )
 
 
-def _store_fields(chunk: ParsedChunk, changed: set[str]) -> set[str]:
-    """Fields such as ``self.store`` that only ever receive a data store in this file."""
-    fields: dict[str, bool] = {}
+def _store_places(chunk: ParsedChunk, changed: set[str]) -> set[object]:
+    """Fields and variables that only ever receive a data store, such as ``self.store``."""
+    places: dict[object, bool] = {}
     for stat in chunk.all(n.Assign):
         for index, target in enumerate(stat.targets):
-            if isinstance(target, n.Member):
-                value = stat.values[index] if index < len(stat.values) else None
+            value = stat.values[index] if index < len(stat.values) else None
+            if isinstance(value, n.Constant) and value.value == "nil":
+                continue
+            key = _store_key(target)
+            if key is not None:
                 is_store = value is not None and _creates_store(value, changed)
-                fields[target.name] = fields.get(target.name, True) and is_store
-    return {name for name, only_stores in fields.items() if only_stores}
+                places[key] = places.get(key, True) and is_store
+    return {key for key, only_stores in places.items() if only_stores}
+
+
+def _store_key(expr: n.Node) -> object | None:
+    expr = n.strip_parens(expr)
+    if isinstance(expr, n.Member):
+        return expr.name
+    if isinstance(expr, n.Name):
+        if expr.binding is None:
+            return "global", expr.name
+        init = expr.binding.init
+        # A variable that starts with a value has another meaning before the store arrives.
+        empty = init is None or (isinstance(init, n.Constant) and init.value == "nil")
+        return expr.binding if empty and expr.binding.kind == "local" else None
+    return None
 
 
 def _remote_handlers(chunk: ParsedChunk, functions: Functions) -> Iterator[n.Function | None]:
@@ -453,9 +495,13 @@ def _use(read: n.Node, params: set[n.Local]) -> str:
         elif not isinstance(parent, n.Paren):
             break
         node, parent = parent, parent.parent
+    if isinstance(parent, n.Binary) and parent.op == "..":
+        return "other"  # Building a message does not check the value.
     if isinstance(parent, n.MethodCall):
         if parent.object is node:
             return "sink" if parent.name in _DESTRUCTIVE else "check"
+        if parent.name in {"FireClient", "FireAllClients"}:
+            return "other"
         position = parent.args.index(node)
         if _WRITING_METHODS.get(parent.name) == position:
             return "sink"
@@ -635,14 +681,13 @@ def analyze(
         yield "RA310", node, None
     if client:
         yield from _server_access(chunk, changed)
-    fields = _store_fields(chunk, changed)
+    places = _store_places(chunk, changed)
     protected = None
     for call in chunk.all(n.MethodCall):
         if call.name == "InvokeClient" and call.args:
             yield "RA306", call, None
         elif call.name in _REQUESTS and (
-            _creates_store(call.object, changed)
-            or (isinstance(call.object, n.Member) and call.object.name in fields)
+            _creates_store(call.object, changed) or _store_key(call.object) in places
         ):
             protected = protected or _Protected(chunk, changed, functions)
             if not protected.covers(call):

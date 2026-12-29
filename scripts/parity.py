@@ -17,14 +17,14 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
-from roaudit import graph, roblox, syntax
+from roaudit import graph, place, roblox, syntax
 from roaudit.engine import scan
 
 RUNNER = """
 local Engine = require("./Engine")
 local Catalog = require("./Catalog")
 local items = require("./items")
-local report = Engine.scan(items, Catalog.rules, { mergeCopies = false })
+local report = Engine.scan(items, Catalog.rules, MODE)
 for _, f in report.findings do
 	print("F", f.rule, f.item.key, f.line, if f.target then f.target.key else "", f.targetLine or "", f.score or "", f.subject or "")
 end
@@ -52,32 +52,48 @@ def expected(root):
              str(f.get("score", "")), f.get("subject", "")] += 1  # fmt: skip
     for error in report["errors"]:
         rows["E", error["path"], str(error["line"])] += 1
-    lines = sum(file["lines"] for file in report["files"] if file["parsed"])
+    lines = sum(file["lines"] for file in report["files"] if file["parsed"] and not file.get("copy"))
     totals = len(report["files"]), lines, len(report["edges"]), report["unresolved"], report["suppressed"]
     rows[("S", *map(str, totals))] += 1
     return report, rows
 
 
+def side_of(path, names):
+    """The side and kind the plugin would read from the script object."""
+    stem = Path(path).stem
+    is_module = not stem.endswith((".client", ".server", ".plugin"))
+    if roblox.is_client(path, names):
+        return "client", is_module
+    return ("" if is_module else "plugin" if stem.endswith(".plugin") else "server"), is_module
+
+
+def scripts_of(root, report):
+    if root.is_file():
+        for script in place.read(root):
+            yield script.path, script.names, script.source
+    else:
+        for file in report["files"]:
+            source = (root / file["path"]).read_bytes().decode("utf-8-sig", "replace")
+            yield file["path"], graph.logical(file["path"]), source
+
+
 def actual(luau, root, report):
     items = []
-    for file in report["files"]:
-        path = file["path"]
-        source = (root / path).read_bytes().decode("utf-8-sig", "replace")
-        side = "client" if roblox.is_client(path, graph.logical(path)) else ""
-        stem = Path(path).stem
-        is_module = not stem.endswith((".client", ".server", ".plugin"))
-        if not side and not is_module:
-            side = "server"
-        names = ", ".join(literal(part) for part in graph.logical(path))
+    for path, names, source in scripts_of(root, report):
+        side, is_module = side_of(path, names)
+        parts = ", ".join(literal(part) for part in names)
         items.append(
-            f"{{key={literal(path)},names={{{names}}},side={literal(side)},isModule={str(is_module).lower()},source={literal(source)}}},"
+            f"{{key={literal(path)},names={{{parts}}},side={literal(side)},"
+            f"isModule={str(is_module).lower()},source={literal(source)}}},"
         )
+    is_place = str(root.is_file()).lower()
+    mode = f"{{ mergeCopies = {is_place}, rooted = {is_place} }}"
     with tempfile.TemporaryDirectory() as temp:
         temp = Path(temp)
         for module in Path("plugin/src").glob("*.luau"):
             shutil.copy(module, temp)
         (temp / "items.luau").write_text("return {\n" + "\n".join(items) + "\n}\n", "utf-8")
-        (temp / "run.luau").write_text(RUNNER, "utf-8")
+        (temp / "run.luau").write_text(RUNNER.replace("MODE", mode), "utf-8")
         done = subprocess.run(
             [luau, "-O2", "run.luau"], cwd=temp, capture_output=True, text=True, encoding="utf-8"
         )
@@ -98,7 +114,9 @@ def test_snippets(folder):
 
     syntax.parse = recording
     sys.path.insert(0, "tests")
-    suite = unittest.defaultTestLoader.loadTestsFromNames(["test_rules", "test_roblox", "test_regressions", "test_hazards"])
+    suite = unittest.defaultTestLoader.loadTestsFromNames(
+        ["test_rules", "test_roblox", "test_regressions", "test_hazards"]
+    )
     with contextlib.redirect_stdout(io.StringIO()):
         unittest.TextTestRunner(stream=io.StringIO()).run(suite)
     syntax.parse = original
@@ -116,7 +134,12 @@ if __name__ == "__main__":
     luau, failed = str(Path(args.luau).resolve()), False
     snippets = tempfile.TemporaryDirectory(prefix="snippets-")
     test_snippets(Path(snippets.name))
-    for folder in [Path("examples/Harbor"), Path(snippets.name), *args.folders]:
+    for folder in [
+        Path("examples/Harbor"),
+        Path("examples/Harbor.rbxlx"),
+        Path(snippets.name),
+        *args.folders,
+    ]:
         report, wanted = expected(folder)
         got = actual(luau, folder, report)
         missing, extra = wanted - got, got - wanted

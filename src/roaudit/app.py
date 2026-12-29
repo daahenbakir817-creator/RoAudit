@@ -9,7 +9,9 @@ import base64
 import hashlib
 import http.server
 import json
+import os
 import secrets
+import socket
 import threading
 import time
 import webbrowser
@@ -27,6 +29,17 @@ IDLE_LIMIT = 15 * 60
 GOODBYE = 8
 
 
+class _Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    # On Windows, reuse would let another program take over this address.
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self) -> None:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 class App:
     def __init__(self, target: Path | None = None, port: int = 0) -> None:
         self.target = target
@@ -39,13 +52,23 @@ class App:
         class Handler(_Handler):
             owner = app
 
-        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
-        self.server.daemon_threads = True
+        self.pages: set[bytes] = set()
+        self.server = _Server(("127.0.0.1", port), Handler)
         self.port = self.server.server_address[1]
         self.url = f"http://127.0.0.1:{self.port}/{self.token}/"
 
     def touch(self, seconds: float = IDLE_LIMIT) -> None:
         self.deadline = time.monotonic() + seconds
+
+    def page_opened(self, page: bytes) -> None:
+        if page:
+            self.pages.add(page[:64])
+        self.touch()
+
+    def page_closed(self, page: bytes) -> None:
+        """Stop soon after the last page closes. A reload opens a page again in time."""
+        self.pages.discard(page[:64])
+        self.touch(IDLE_LIMIT if self.pages else GOODBYE)
 
     def run(self) -> None:
         threading.Thread(target=self._watch, daemon=True).start()
@@ -112,8 +135,8 @@ def page(target: Path | None) -> tuple[str, str]:
         .read_text("utf-8")
         .replace("{{logo}}", assets.joinpath("logo.svg").read_text("utf-8").strip())
         .replace("{{version}}", __version__)
-        .replace("{{start}}", start)
         .replace("{{script}}", script)
+        .replace("{{start}}", start)  # Last, because it holds a file name.
     )
     return html, hashes
 
@@ -126,6 +149,13 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_: object) -> None:
         """Keep file names out of the console."""
 
+    def _parts(self) -> tuple[str, str]:
+        """Split "/token/action". Anything else gives an empty token."""
+        pieces = self.path.split("/", 2)
+        if len(pieces) == 2 and not pieces[0]:
+            return pieces[1], "?"
+        return (pieces[1], pieces[2]) if len(pieces) == 3 and not pieces[0] else ("", "")
+
     def _allowed(self) -> bool:
         # The host check stops other websites from reaching the app through a changed DNS name.
         hosts = {f"127.0.0.1:{self.owner.port}", f"localhost:{self.owner.port}"}
@@ -133,7 +163,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         return (
             self.headers.get("Host") in hosts
             and (origin is None or origin.removeprefix("http://") in hosts)
-            and secrets.compare_digest(self.path.split("/")[1].encode(), self.owner.token.encode())
+            and secrets.compare_digest(self._parts()[0].encode(), self.owner.token.encode())
         )
 
     def _send(self, status: int, body: bytes, kind: str, extra: dict[str, str] | None = None) -> None:
@@ -156,8 +186,10 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self._send(404, b"Not found", "text/plain")
             return
         self.owner.touch()
-        action = self.path.split("/", 2)[2]
-        if action == "":
+        action = self._parts()[1]
+        if action == "?":  # The address without its last slash.
+            self._send(302, b"", "text/plain", {"Location": f"/{self.owner.token}/"})
+        elif action == "":
             html, hashes = page(self.owner.target)
             policy = (
                 f"default-src 'none'; script-src {hashes}; style-src 'unsafe-inline'; "
@@ -174,21 +206,19 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self._send(404, b"Not found", "text/plain")
 
     def do_POST(self) -> None:
-        length = int(self.headers.get("Content-Length") or 0)
+        given = self.headers.get("Content-Length") or "0"
+        length = int(given) if given.isascii() and given.isdecimal() else MAX_UPLOAD + 1
         if not self._allowed() or length > MAX_UPLOAD:
             self.close_connection = True
             self._send(404 if length <= MAX_UPLOAD else 413, b"Not accepted", "text/plain")
             return
         body = self.rfile.read(length)
-        action = self.path.split("/", 2)[2]
-        if action == "bye":
-            self.owner.touch(GOODBYE)
+        action = self._parts()[1]
+        if action in {"bye", "alive"}:
+            (self.owner.page_closed if action == "bye" else self.owner.page_opened)(body)
             self._json(200, {})
             return
         self.owner.touch()
-        if action == "alive":
-            self._json(200, {})
-            return
         try:
             with self.owner.lock:
                 if action == "scan":

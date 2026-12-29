@@ -10,7 +10,7 @@ import time
 import unittest
 from pathlib import Path
 
-from roaudit import roblox, rules
+from roaudit import place, roblox, rules
 from roaudit.cli import main
 from roaudit.engine import scan
 from roaudit.exports import render
@@ -19,6 +19,9 @@ from roaudit.syntax import nodes as n
 from roaudit.syntax import parse
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import placefile as pf  # noqa: E402
+
 RUN = 'local run, players = game:GetService("RunService"), game:GetService("Players")\n'
 STORE = 'local store = game:GetService("DataStoreService"):GetDataStore("A")\n'
 
@@ -313,3 +316,130 @@ class Regressions(unittest.TestCase):
         self.expect(
             ["RA104"], 'local new = Instance.new local p = new("Part", workspace) p.Anchored = true'
         )
+
+
+class PlaceRegressions(unittest.TestCase):
+    """Defects that need a place file or the local app."""
+
+    def scan_tree(self, tree, binary=True):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        path = Path(temp.name).resolve() / "game.rbxl"
+        path.write_bytes(pf.to_binary(tree) if binary else pf.to_xml(tree).encode())
+        notes = []
+        return scan(path, notes=notes), notes
+
+    def test_d26_copied_purchase_handlers(self):
+        source = 'local m = game:GetService("MarketplaceService")\nm.ProcessReceipt = function() end'
+        tree = [
+            (
+                "ServerScriptService",
+                "ServerScriptService",
+                {},
+                [pf.script(f"Shop{i}", source) for i in "ab"],
+            )
+        ]
+        result, _ = self.scan_tree(tree)
+        self.assertEqual([f["rule"] for f in result["findings"]], ["RA308", "RA308"])
+        self.assertEqual(len({f["path"] for f in result["findings"]}), 2)
+
+    def test_d27_skipped_packages_are_mentioned(self):
+        inside = ("Folder", "Packages", {}, [pf.script("Loot", "wait()")])
+        result, notes = self.scan_tree(
+            [("ServerScriptService", "S", {}, [inside, pf.script("Main", "return 1")])]
+        )
+        self.assertIn("1 script in package folders", notes[0])
+        result, _ = self.scan_tree([("ServerScriptService", "S", {}, [inside])])
+        self.assertIn("package folder", result["errors"][0]["message"])
+
+    def test_d28_thousands_of_equal_names(self):
+        coins = [("Part", "Coin", {}, [pf.script("Script", f"print({i})")]) for i in range(6000)]
+        started = time.perf_counter()
+        scripts = place.parse(pf.to_binary([("Workspace", "Workspace", {}, coins)]), ".rbxl")
+        self.assertEqual(len({s.path for s in scripts}), 6000)
+        self.assertLess(time.perf_counter() - started, 5)  # Took 17 seconds.
+
+    def test_d29_hostile_place_files(self):
+        cases = {
+            "encoding": b'<?xml version="1.0" encoding="foo"?><roblox/>',
+            "deep": b"<roblox>"
+            + b'<Item class="Folder">' * 1500
+            + b'<Item class="Script"></Item>'
+            + b"</Item>" * 1500
+            + b"</roblox>",
+        }
+        head = b"<roblox!\x89\xff\r\n\x1a\n" + (0).to_bytes(2, "little") + b"\0" * 16
+        body = (
+            (0).to_bytes(4, "little")
+            + (4).to_bytes(4, "little")
+            + b"Part\0"
+            + (20_000_000).to_bytes(4, "little")
+        )
+        cases["count"] = head + b"INST" + b"\0" * 4 + len(body).to_bytes(4, "little") + b"\0" * 4 + body
+        for name, data in cases.items():
+            with self.subTest(name=name), self.assertRaises(place.PlaceError):
+                place.parse(data, ".rbxlx")
+        odd = pf.to_xml([pf.script("A", "return 1", RunContext="²")]).encode()
+        self.assertEqual(place.parse(odd, ".rbxlx")[0].run_context, 0)
+
+    def test_d30_copies_with_dots_and_line_endings(self):
+        doors = [pf.script(f"Door 1.{i}", "a()\nb()" if i % 2 else "a()\r\nb()") for i in range(4)]
+        result, _ = self.scan_tree([("Workspace", "Workspace", {}, doors)])
+        self.assertEqual([f.get("subject") for f in result["findings"]], ["4 copies"])
+
+
+class ReviewTwoRules(unittest.TestCase):
+    def expect(self, expected, *sources):
+        for source in sources:
+            with self.subTest(source=source):
+                self.assertEqual(codes(source), expected)
+
+    def test_d31_messages_and_replies_are_not_checks(self):
+        gain = " player.leaderstats.Coins.Value += value"
+        self.expect(
+            ["RA501"],
+            remote('print(player.Name .. " wants " .. value)' + gain),
+            remote("log:FireClient(player, value)" + gain),
+            remote("if player.leaderstats.Rank.Value > 3 then bonus() end" + gain),
+        )
+        self.expect([], remote("if player:GetRankInGroup(1) < 200 then return end" + gain))
+
+    def test_d32_store_in_a_global_or_late_local(self):
+        open_store = 'store = game:GetService("DataStoreService"):GetDataStore("A") '
+        self.expect(
+            ["RA307"],
+            open_store + "store:SetAsync(k, 1)",
+            "local store " + open_store + "store:SetAsync(k, 1)",
+        )
+        self.expect([], "store = other() " + open_store + "store:SetAsync(k, 1)")
+
+    def test_d33_lasting_objects_inside_a_player_handler(self):
+        def joined(body):
+            return (
+                RUN
+                + 'local rs = game:GetService("ReplicatedStorage")\n'
+                + f"players.PlayerAdded:Connect(function(player) {body} end)"
+            )
+
+        self.expect(
+            ["RA202"],
+            joined("rs.Buy.OnServerEvent:Connect(buy)"),
+            joined('local buy = rs:WaitForChild("Buy") buy.OnServerEvent:Connect(sell)'),
+            joined("workspace.Door.Touched:Connect(open)"),
+            joined("task.spawn(function() run.Heartbeat:Connect(step) end)"),
+        )
+        self.expect(
+            [],
+            joined("workspace[player.Name].Touched:Connect(open)"),
+            joined("players.LocalPlayer.Character.Humanoid.Died:Connect(open)"),
+            joined("player.Chatted:Connect(open)"),
+        )
+
+    def test_d34_throttled_creation(self):
+        self.expect(
+            [], frame('if os.clock() - last < 1 then return end last = os.clock() Instance.new("Part")')
+        )
+        self.expect(["RA102"], frame('if not enabled then return end Instance.new("Part")'))
+
+    def test_d35_number_notation(self):
+        self.expect(["RA305"], 'root:WaitForChild("A", 0x10).Name = 1')

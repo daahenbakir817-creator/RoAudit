@@ -49,7 +49,7 @@ local WRITING_METHODS = { TakeDamage = 1, SetAttribute = 2, PivotTo = 1, MoveTo 
 local SENSITIVE =
 	set("Value Health MaxHealth WalkSpeed JumpPower JumpHeight CFrame Position Team Parent")
 local PERMISSIONS =
-	{ "admin", "owner", "moderator", "staff", "permission", "allowed", "authori", "rank", "creatorid" }
+	{ "admin", "owner", "moderator", "staff", "permission", "allowed", "authori", "getrank", "isingroup", "creatorid" }
 local CONVERSIONS = set("math.floor math.ceil math.round math.abs Vector3.new CFrame.new")
 local COMPARISONS = { ["=="] = true, ["~="] = true, ["<"] = true, [">"] = true, ["<="] = true, [">="] = true, ["and"] = true, ["or"] = true }
 
@@ -290,6 +290,34 @@ local function componentSetups(chunk, functions, add: (Node) -> ())
 	end
 end
 
+-- A service, or an object with a fixed name inside one, such as a remote or a door.
+local function lasting(expr: Node, changed: Set): boolean
+	for _ = 1, 32 do
+		expr = resolve(expr)
+		if service(expr, changed) then
+			return true
+		end
+		if expr.kind == "Member" then
+			if expr.name == "Character" or expr.name == "Parent" then
+				return false
+			end
+		elseif expr.kind == "Index" then
+			if strip(expr.key).kind ~= "String" then
+				return false
+			end
+		elseif
+			expr.kind ~= "MethodCall"
+			or (expr.name ~= "WaitForChild" and expr.name ~= "FindFirstChild")
+			or #expr.args == 0
+			or expr.args[1].kind ~= "String"
+		then
+			return false
+		end
+		expr = expr.object
+	end
+	return false
+end
+
 local function serviceListeners(chunk, changed: Set, functions, once: (Node) -> boolean, emit: Emit)
 	local handlers = {}
 	for _, outer in chunk.byKind.MethodCall or {} do
@@ -306,14 +334,14 @@ local function serviceListeners(chunk, changed: Set, functions, once: (Node) -> 
 	componentSetups(chunk, functions, function(func)
 		table.insert(handlers, func)
 	end)
-	for _, handler in functions.reachable(handlers) do
+	for _, handler in functions.reachable(handlers, true) do
 		scope(handler, function(inner)
 			if inner.kind ~= "MethodCall" or not CONNECT[inner.name] or #inner.args ~= 1 or not discarded(inner) then
 				return
 			end
 			local signal = resolve(inner.object)
 			local owned = signal.kind == "Member" or (signal.kind == "MethodCall" and SIGNAL_METHODS[signal.name])
-			if owned and service(signal.object, changed) and not once(inner) then
+			if owned and lasting(signal.object, changed) and not once(inner) then
 				emit("RA202", inner)
 			end
 		end)
@@ -327,18 +355,40 @@ local function createsStore(expr: Node, changed: Set): boolean
 	return store.kind == "MethodCall" and STORES[store.name] == true and service(store.object, changed) == "DataStoreService"
 end
 
-local function storeFields(chunk, changed: Set): Set
-	local fields = {}
+local function storeKey(expr: Node): any
+	expr = strip(expr)
+	if expr.kind == "Member" then
+		return expr.name
+	elseif expr.kind == "Name" then
+		if not expr.binding then
+			return "global " .. expr.name
+		end
+		local init = expr.binding.init
+		-- A variable that starts with a value has another meaning before the store arrives.
+		if (not init or (init.kind == "Constant" and init.value == "nil")) and expr.binding.kind == "local" then
+			return expr.binding
+		end
+	end
+	return nil
+end
+
+-- Fields and variables that only ever receive a data store, such as `self.store`.
+local function storePlaces(chunk, changed: Set): Set
+	local places = {}
 	for _, stat in chunk.byKind.Assign or {} do
 		for index, target in stat.targets do
-			if target.kind == "Member" then
-				local value = stat.values[index]
+			local value = stat.values[index]
+			if value and value.kind == "Constant" and value.value == "nil" then
+				continue
+			end
+			local key = storeKey(target)
+			if key then
 				local isStore = value ~= nil and createsStore(value, changed)
-				fields[target.name] = fields[target.name] ~= false and isStore
+				places[key] = places[key] ~= false and isStore
 			end
 		end
 	end
-	return fields
+	return places
 end
 
 local function protection(chunk, changed: Set, functions)
@@ -500,9 +550,15 @@ local function classify(read: Node, params: Set): string
 		end
 		node, parent = parent, parent.parent
 	end
+	if parent.kind == "Binary" and parent.op == ".." then
+		return "other" -- Building a message does not check the value.
+	end
 	if parent.kind == "MethodCall" then
 		if parent.object == node then
 			return if DESTRUCTIVE[parent.name] then "sink" else "check"
+		end
+		if parent.name == "FireClient" or parent.name == "FireAllClients" then
+			return "other"
 		end
 		return if WRITING_METHODS[parent.name] == table.find(parent.args, node) then "sink" else "check"
 	elseif parent.kind == "Call" and parent.func.kind == "Name" then
@@ -779,7 +835,7 @@ function Rules.analyze(chunk, side: string, limit: number, emit: Emit): { number
 		duplicateKeys(node, emit)
 	end
 
-	local fields, isProtected = storeFields(chunk, changed), nil
+	local places, isProtected = storePlaces(chunk, changed), nil
 	for _, call in chunk.byKind.MethodCall or {} do
 		if
 			call.name == "WaitForChild"
@@ -794,7 +850,7 @@ function Rules.analyze(chunk, side: string, limit: number, emit: Emit): { number
 			emit("RA306", call)
 		elseif
 			REQUESTS[call.name]
-			and (createsStore(call.object, changed) or (call.object.kind == "Member" and fields[call.object.name]))
+			and (createsStore(call.object, changed) or places[storeKey(call.object) or false])
 		then
 			isProtected = isProtected or protection(chunk, changed, functions)
 			if not isProtected(call) then

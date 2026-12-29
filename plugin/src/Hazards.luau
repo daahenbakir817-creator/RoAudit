@@ -42,20 +42,6 @@ local function assetNumber(expr: Node): string?
 	return if numbers > 0 then "computed" else nil
 end
 
-local function unescape(raw: string): string
-	raw = string.gsub(raw, "\\x(%x%x)", function(hex)
-		return string.char(tonumber(hex, 16) :: number)
-	end)
-	raw = string.gsub(raw, "\\u{(%x+)}", function(hex)
-		local code = tonumber(hex, 16) :: number
-		return if code < 128 then string.char(code) else "?"
-	end)
-	return (string.gsub(raw, "\\(%d%d?%d?)", function(digits)
-		local code = tonumber(digits) :: number
-		return if code < 256 then string.char(code) else "?"
-	end))
-end
-
 function Hazards.hidden(chunk, changed: Set, emit: (string, Node, { [string]: any }?) -> ())
 	local source, starts = chunk.source, chunk.starts
 	local at = 1
@@ -80,7 +66,7 @@ function Hazards.hidden(chunk, changed: Set, emit: (string, Node, { [string]: an
 		end
 	end
 	for _, text in chunk.byKind.String or {} do
-		if REVERSED[text.value] or (text.escaped and SECRET[unescape(text.value)]) then
+		if REVERSED[text.value] or (text.escaped and SECRET[text.value]) then
 			emit("RA502", text, { subject = "disguised name" })
 			break
 		end

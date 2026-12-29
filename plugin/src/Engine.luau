@@ -277,19 +277,27 @@ function Engine.scan(items: { Item }, catalog: { [string]: any }, options: Optio
 			report.stopped = true
 			break
 		end
+		local source = string.gsub(string.gsub(item.source, "\r\n", "\n"), "\r", "\n")
+		local breaks = select(2, string.gsub(source, "\n", ""))
+		local lines = if string.sub(source, -1) == "\n" or source == "" then breaks else breaks + 1
 		if settings.mergeCopies then
-			local key = item.side .. "\0" .. item.source
-			if firstCopy[key] then
-				copies[firstCopy[key]] += 1
-				table.insert(report.files, { item = item, lines = 0, copyOf = firstCopy[key] })
+			local key = `{item.side}\0{item.isModule}\0{source}`
+			local original = firstCopy[key]
+			if original then
+				copies[original] += 1
+				-- A copied purchase handler still competes with the original.
+				for index = 1, #receipts do
+					if receipts[index].item == original then
+						table.insert(receipts, { item = item, node = receipts[index].node })
+					end
+				end
+				table.insert(report.files, { item = item, lines = lines, copyOf = original })
 				continue
 			end
 			firstCopy[key] = item
 			copies[item] = 1
 		end
-		local source = string.gsub(string.gsub(item.source, "\r\n", "\n"), "\r", "\n")
-		local breaks = select(2, string.gsub(source, "\n", ""))
-		local file = { item = item, lines = if string.sub(source, -1) == "\n" or source == "" then breaks else breaks + 1, scores = {} }
+		local file = { item = item, lines = lines, scores = {} }
 		table.insert(report.files, file)
 		if #source > Engine.MAX_BYTES then
 			table.insert(report.errors, { item = item, line = 1, message = "The script is larger than 2 MiB" })
