@@ -131,29 +131,6 @@
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "client/Board.client.lua"
-                },
-                "region": {
-                  "startColumn": 5,
-                  "startLine": 3
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "The script calls the global wait, spawn or delay function. Consider task.wait, task.defer for deferred spawn, or task.delay. Check timing, callback arguments and return values before migrating. task.spawn resumes immediately."
-          },
-          "partialFingerprints": {
-            "roaudit/v1": "621bd5801077cefc3791da7aedf1367505c8d6fc69e6890c03730d64414d6761"
-          },
-          "ruleId": "RA301"
-        },
-        {
-          "level": "warning",
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
                   "uri": "server/Arrivals.server.luau"
                 },
                 "region": {
@@ -361,6 +338,29 @@
             {
               "physicalLocation": {
                 "artifactLocation": {
+                  "uri": "client/Board.client.lua"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "The script calls the global wait, spawn or delay function. Consider task.wait, task.defer for deferred spawn, or task.delay. Check timing, callback arguments and return values before migrating. task.spawn resumes immediately."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "621bd5801077cefc3791da7aedf1367505c8d6fc69e6890c03730d64414d6761"
+          },
+          "ruleId": "RA301"
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
                   "uri": "server/Queue.server.luau"
                 },
                 "region": {
@@ -466,7 +466,7 @@
                 "text": "A repeating event handler connects to a service event and discards the connection."
               },
               "help": {
-                "text": "Services live as long as the server or client. Every time the outer event fires, one more listener stays active and keeps its captured values, such as a player who already left. Keep the connection and disconnect it when its owner goes away, or connect once outside the handler and loop over the current owners."
+                "text": "Services live as long as the server or client. Every time the outer event fires, or the interface component appears, one more listener stays active and keeps its captured values, such as a player who already left. Keep the connection and disconnect it when its owner goes away, or connect once outside the handler and loop over the current owners."
               },
               "id": "RA202",
               "shortDescription": {
@@ -475,7 +475,7 @@
             },
             {
               "defaultConfiguration": {
-                "level": "warning"
+                "level": "note"
               },
               "fullDescription": {
                 "text": "The script calls the global wait, spawn or delay function."
@@ -651,6 +651,21 @@
               "id": "RA403",
               "shortDescription": {
                 "text": "Duplicated function body"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "The place file contains the same script several times."
+              },
+              "help": {
+                "text": "Every copy runs separately and must be fixed separately. Forgotten copies are a common source of bugs that seem to come back. Keep one script. Give the objects a tag and let that script handle every tagged object through CollectionService."
+              },
+              "id": "RA404",
+              "shortDescription": {
+                "text": "Script copied into many places"
               }
             },
             {

@@ -14,7 +14,10 @@ def build(path):
     for item in sorted(package.rglob("*")):
         if item.is_file() and (
             item.suffix == ".py"
-            or (item.parent == package / "assets" and item.suffix in {".html", ".css", ".js", ".svg"})
+            or (
+                item.parent == package / "assets"
+                and item.suffix in {".html", ".css", ".js", ".svg", ".rbxlx"}
+            )
         ):
             entries[item.relative_to("src").as_posix()] = item.read_bytes()
     with zipfile.ZipFile(path, "x") as archive:

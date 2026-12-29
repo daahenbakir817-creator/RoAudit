@@ -16,7 +16,9 @@ from roaudit import __version__
 from roaudit.engine import CATALOG
 
 SOURCE = Path("plugin/src")
-FIELDS = "name category severity confidence effort description explanation fix before after limitation".split()
+FIELDS = (
+    "name category severity confidence effort description explanation fix before after limitation".split()
+)
 
 
 def quote(text):

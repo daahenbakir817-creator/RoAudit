@@ -142,14 +142,6 @@
       "status": "current"
     },
     {
-      "column": 5,
-      "fingerprint": "621bd5801077cefc3791da7aedf1367505c8d6fc69e6890c03730d64414d6761",
-      "line": 3,
-      "path": "client/Board.client.lua",
-      "rule": "RA301",
-      "status": "current"
-    },
-    {
       "column": 20,
       "fingerprint": "39a99105fcf673be7eb717ba94c76976dfe054061eb2ad5125f17fb97e55541e",
       "line": 8,
@@ -224,6 +216,14 @@
       "status": "current"
     },
     {
+      "column": 5,
+      "fingerprint": "621bd5801077cefc3791da7aedf1367505c8d6fc69e6890c03730d64414d6761",
+      "line": 3,
+      "path": "client/Board.client.lua",
+      "rule": "RA301",
+      "status": "current"
+    },
+    {
       "column": 21,
       "fingerprint": "5afc14524856ddd70a0c2138dc6437c9089c778be4dc7e6ac65e060d9ff4e79d",
       "line": 3,
@@ -232,7 +232,7 @@
       "status": "current"
     }
   ],
-  "max_complexity": 15,
+  "max_complexity": 25,
   "project": "752233445e361277ef0a11d9b6bc933170bb56aab4aeb2c8d02db325b4ffef66",
   "resolved": [],
   "rules": {
@@ -308,7 +308,7 @@
       "confidence": "medium",
       "description": "A repeating event handler connects to a service event and discards the connection.",
       "effort": "medium",
-      "explanation": "Services live as long as the server or client. Every time the outer event fires, one more listener stays active and keeps its captured values, such as a player who already left.",
+      "explanation": "Services live as long as the server or client. Every time the outer event fires, or the interface component appears, one more listener stays active and keeps its captured values, such as a player who already left.",
       "fix": "Keep the connection and disconnect it when its owner goes away, or connect once outside the handler and loop over the current owners.",
       "limitation": "A guard can make the handler connect only once. Handlers reached through other modules are not followed.",
       "name": "Service listener added by a repeating event",
@@ -325,7 +325,7 @@
       "fix": "Consider task.wait, task.defer for deferred spawn, or task.delay. Check timing, callback arguments and return values before migrating. task.spawn resumes immediately.",
       "limitation": "Direct setfenv calls disable this check for that file. Indirect replacements can still change globals.",
       "name": "Legacy scheduler call",
-      "severity": "warning"
+      "severity": "info"
     },
     "RA302": {
       "after": "local scores = {gold = 3, silver = 2}\nlocal function points(rank)\n    return scores[rank] or 0\nend",
@@ -468,6 +468,19 @@
       "fix": "Move the shared code into one module and require it where needed.",
       "limitation": "Only exact copies of at least 10 lines and 80 tokens are found. Identical text can still refer to different variables outside the function.",
       "name": "Duplicated function body",
+      "severity": "info"
+    },
+    "RA404": {
+      "after": "-- One Script\nlocal coins = game:GetService(\"CollectionService\")\nfor _, coin in coins:GetTagged(\"Coin\") do\n    watch(coin)\nend\ncoins:GetInstanceAddedSignal(\"Coin\"):Connect(watch)",
+      "before": "-- The same Script inside every coin\nscript.Parent.Touched:Connect(collect)",
+      "category": "Structure",
+      "confidence": "high",
+      "description": "The place file contains the same script several times.",
+      "effort": "medium",
+      "explanation": "Every copy runs separately and must be fixed separately. Forgotten copies are a common source of bugs that seem to come back.",
+      "fix": "Keep one script. Give the objects a tag and let that script handle every tagged object through CollectionService.",
+      "limitation": "Only identical text in place and model files is compared. Copies that ship inside independent models can be intentional.",
+      "name": "Script copied into many places",
       "severity": "info"
     },
     "RA501": {

@@ -206,6 +206,10 @@ class PlaceFiles(unittest.TestCase):
         self.assertEqual(
             (ROOT / "examples/Harbor.rbxlx").read_text("utf-8"), pf.to_xml(pf.from_rojo(folder))
         )
+        self.assertEqual(
+            (ROOT / "src/roaudit/assets/example.rbxlx").read_bytes(),
+            (ROOT / "examples/Harbor.rbxlx").read_bytes(),
+        )
         from_folder = scan(folder, project=folder / "default.project.json")
         from_place = scan(ROOT / "examples/Harbor.rbxlx")
         rules = [sorted((f["rule"], f["line"]) for f in r["findings"]) for r in (from_folder, from_place)]

@@ -29,6 +29,9 @@ def parser():
     commands = cli.add_subparsers(dest="command", required=True)
     rules = commands.add_parser("rules", help="list checks or explain a single rule")
     rules.add_argument("id", nargs="?", choices=sorted(CATALOG))
+    window = commands.add_parser("app", help="open RoAudit in your browser and drop files on it")
+    window.add_argument("path", nargs="?", type=Path, help="scan this file or folder right away")
+    window.add_argument("--no-browser", action="store_true", help="only print the address")
     check = commands.add_parser(
         "scan", help="inspect a project folder, a Luau file, or a place or model file"
     )
@@ -161,17 +164,32 @@ def explain(code):
     print(f"\nBefore\n{rule['before']}\n\nExample revision\n{rule['after']}")
 
 
+def open_app(args):
+    from .app import launch
+
+    app = launch(args.path, not args.no_browser)
+    if sys.stdout is not None:  # There is no console under pythonw.
+        print(f"RoAudit is open at {app.url}\nClose the page or press Ctrl+C to stop.", flush=True)
+    try:
+        app.run()
+    except KeyboardInterrupt:
+        app.stop()
+    return 0
+
+
 def main(argv=None):
     if os.name == "nt" and argv is None:
         # Windows pipes can default to a legacy code page, including in frozen builds.
         for stream in (sys.stdout, sys.stderr):
-            if hasattr(stream, "reconfigure") and not stream.isatty():
+            if stream is not None and hasattr(stream, "reconfigure") and not stream.isatty():
                 stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     cli = parser()
     args = cli.parse_args(argv)
     if args.command == "rules":
         explain(args.id)
         return 0
+    if args.command == "app":
+        return open_app(args)
     if args.new_only and not args.baseline:
         cli.error("--new-only needs --baseline")
     if (args.no_config and args.config) or (args.no_project and args.project):

@@ -26,14 +26,14 @@ def test_browser(browser, capture):
         for width, height in [(1440, 960), (1024, 850), (768, 940), (390, 844), (320, 760)]:
             page.set_viewport_size(dict(width=width, height=height))
             page.goto(html.as_uri())
-            assert page.locator(".issue").count() == 16, issues
+            assert page.locator(".issue").count() == 15, issues
             if capture and width in (1440, 390):
                 page.screenshot(path=f"docs/images/report-{width}.png")
             page.click("#quick")
             assert page.locator(".issue").count() == 3
             page.click("#reset")
             page.select_option("#severity", "info")
-            assert page.locator(".issue").count() == 2
+            assert page.locator(".issue").count() == 3
             page.click("#reset")
             page.fill("#search", "RA201")
             assert page.locator(".issue").count() == 1
@@ -59,16 +59,16 @@ def test_browser(browser, capture):
         html.write_text(render(comparison, "html"), "utf-8")
         page.goto(html.as_uri())
         page.click("#delta .unchanged")
-        assert page.locator(".issue").count() == 16
+        assert page.locator(".issue").count() == 15
         page.click("#delta .new")
         assert page.locator(".issue").count() == 0
         data["files"][0]["path"] = "</script><img src=x>"
-        data["findings"] *= 4
+        data["findings"] = [{**f, "path": f"{i}/{f['path']}"} for i in range(4) for f in data["findings"]]
         html.write_text(render(data, "html"), "utf-8")
         page.goto(html.as_uri())
         assert not page.locator("img").count()
         page.get_by_text("Next", exact=True).click()
-        assert page.locator(".issue").count() == 24
+        assert page.locator(".issue").count() == 20
         site = Path("docs/index.html").resolve()
         for width in (320, 768, 1440):
             page.set_viewport_size(dict(width=width, height=920))

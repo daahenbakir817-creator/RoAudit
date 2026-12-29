@@ -37,7 +37,9 @@ print("S", #report.files, report.links, report.unresolved, report.suppressed)
 
 def literal(text):
     data = text.encode("utf-8", "surrogatepass")
-    return '"' + "".join(chr(c) if 32 <= c < 127 and c not in (34, 92) else f"\\{c:03d}" for c in data) + '"'
+    return (
+        '"' + "".join(chr(c) if 32 <= c < 127 and c not in (34, 92) else f"\\{c:03d}" for c in data) + '"'
+    )
 
 
 def expected(root):
@@ -64,7 +66,9 @@ def actual(luau, root, report):
         if not side and not is_module:
             side = "server"
         names = ", ".join(literal(part) for part in graph.logical(path))
-        items.append(f"{{key={literal(path)},names={{{names}}},side={literal(side)},isModule={str(is_module).lower()},source={literal(source)}}},")
+        items.append(
+            f"{{key={literal(path)},names={{{names}}},side={literal(side)},isModule={str(is_module).lower()},source={literal(source)}}},"
+        )
     with tempfile.TemporaryDirectory() as temp:
         temp = Path(temp)
         for module in Path("plugin/src").glob("*.luau"):
@@ -113,7 +117,9 @@ if __name__ == "__main__":
         report, wanted = expected(folder)
         got = actual(luau, folder, report)
         missing, extra = wanted - got, got - wanted
-        print(f"{folder.name}: {len(report['findings'])} findings, {len(missing)} missing, {len(extra)} extra")
+        print(
+            f"{folder.name}: {len(report['findings'])} findings, {len(missing)} missing, {len(extra)} extra"
+        )
         for sign, rows in (("-", missing), ("+", extra)):
             for row in list(rows)[:12]:
                 print("  ", sign, *row)

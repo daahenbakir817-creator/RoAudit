@@ -154,4 +154,5 @@ def from_rojo(root: Path) -> list:
 
 if __name__ == "__main__":
     source = Path("examples/Harbor")
-    Path("examples/Harbor.rbxlx").write_text(to_xml(from_rojo(source)), "utf-8", newline="\n")
+    for target in ("examples/Harbor.rbxlx", "src/roaudit/assets/example.rbxlx"):
+        Path(target).write_text(to_xml(from_rojo(source)), "utf-8", newline="\n")
