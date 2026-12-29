@@ -41,6 +41,10 @@ Tests are in `tests/test_regressions.py` as `test_d1...`.
 | D19 | Sliding time windows reported as slow queues | Only size limits were recognized | Recognize a test on the first entry | Same |
 | D20 | Listeners in Roact and React components missed | Only event handlers were followed | Treat component setup as repeating | List and read code the rule did not report |
 | D21 | All imports of same-named scripts unresolved in place files | Ambiguity blocked absolute paths too | Block only relative paths | Test names that are common in Studio |
+| D22 | `tonumber(value)` counted as a check on a client value | Every call counted as validation | Conversions pass the value on | Ask what a cheater can still send |
+| D23 | Clean-up after `Disconnect()` and deeper caches reported as every frame | Only simple guards were followed | Follow both | Read every warning in real games |
+| D24 | A hidden backdoor and four games that can wipe saved data gave no finding | The rules looked for tidy code, not for harm | New checks RA310, RA502 and RA503 | Ask developers what hurts them most |
+| D25 | 98% of findings were suggestions | Everything was listed as equal | Problems first, suggestions on request | Judge the first screen, not the rule list |
 
 ## Lessons
 

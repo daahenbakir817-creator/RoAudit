@@ -12,7 +12,7 @@ from roaudit.exports import render
 def examples():
     source = Path("examples/Harbor")
     current = scan(source, project=source / "default.project.json")
-    assert not current["errors"] and len(current["findings"]) == 16
+    assert not current["errors"] and len(current["findings"]) == 18
     for fmt, ext in (("html", "html"), ("json", "json"), ("sarif", "sarif"), ("markdown", "md")):
         yield "report." + ext, render(current, fmt)
     with tempfile.TemporaryDirectory() as temp:

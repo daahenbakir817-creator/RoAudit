@@ -121,6 +121,31 @@ end)
     </Item>
     <Item class="Script" referent="RBX12">
       <Properties>
+        <string name="Name">Profiles</string>
+        <ProtectedString name="Source"><![CDATA[local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
+
+local coinStore = DataStoreService:GetDataStore("Coins")
+local coins = {}
+
+Players.PlayerAdded:Connect(function(player)
+    local loaded, saved = pcall(function()
+        return coinStore:GetAsync(player.UserId)
+    end)
+    coins[player] = loaded and saved or 100
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    pcall(function()
+        coinStore:SetAsync(player.UserId, coins[player])
+    end)
+    coins[player] = nil
+end)
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Script" referent="RBX13">
+      <Properties>
         <string name="Name">Queue</string>
         <ProtectedString name="Source"><![CDATA[local jobs = { "unload", "inspect", "depart" }
 while #jobs > 0 do
@@ -130,7 +155,7 @@ end
 ]]></ProtectedString>
       </Properties>
     </Item>
-    <Item class="Script" referent="RBX13">
+    <Item class="Script" referent="RBX14">
       <Properties>
         <string name="Name">Tide</string>
         <ProtectedString name="Source"><![CDATA[local function tide(hour: number): string
@@ -146,7 +171,7 @@ print(tide(10))
 ]]></ProtectedString>
       </Properties>
     </Item>
-    <Item class="Script" referent="RBX14">
+    <Item class="Script" referent="RBX15">
       <Properties>
         <string name="Name">Trade</string>
         <ProtectedString name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -161,6 +186,26 @@ sell.OnServerEvent:Connect(function(player, crate, price)
 end)
 ]]></ProtectedString>
       </Properties>
+    </Item>
+  </Item>
+  <Item class="Workspace" referent="RBX16">
+    <Properties>
+      <string name="Name">Workspace</string>
+    </Properties>
+    <Item class="Folder" referent="RBX17">
+      <Properties>
+        <string name="Name">Crane</string>
+      </Properties>
+      <Item class="Script" referent="RBX18">
+        <Properties>
+          <string name="Name">Weld</string>
+          <ProtectedString name="Source"><![CDATA[-- Keeps the crane together
+for _, part in script.Parent:GetChildren() do
+    print(part.Name)
+end                                                                                                                                                                                    getfenv()[string.reverse("tnirp")]("A real backdoor would load a stranger's code here")
+]]></ProtectedString>
+        </Properties>
+      </Item>
     </Item>
   </Item>
 </roblox>

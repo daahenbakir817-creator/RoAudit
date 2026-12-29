@@ -24,6 +24,8 @@ roaudit scan examples/Harbor --project examples/Harbor/default.project.json --co
 | `--baseline FILE` | Compare with a complete schema 1 JSON report. Save the next snapshot under another name. |
 | `--new-only` | Requires a baseline. Limits text, Markdown and SARIF results. HTML and JSON retain complete data. |
 | `--fail-on info, warning, error or never` | Select one threshold. Default never. A baseline gates new matches only. |
+| `--suggestions` | Also list suggestions (severity info) in text and GitHub output. Other formats always contain them. |
+| `--include-code` | Put the lines around each finding in the HTML report. Off by default, so a shared report does not contain your code. |
 | `--quiet` | Suppress stdout. Diagnostics still go to stderr. |
 
 Exit codes are 0 for a completed scan below the gate, 1 for a triggered gate and 2 for an invalid invocation or incomplete coverage. Missing, empty or fully excluded roots, unreadable sources, invalid suppression directives, unsupported syntax and size limits can cause exit 2. Reports can still be useful when parsing failed. Check stderr and the errors list.
@@ -34,7 +36,7 @@ Save this as `roaudit.toml` in the project root.
 
 ```toml
 ignore = ["vendor/*", "*.spec.luau"]
-max_complexity = 25
+max_complexity = 40
 include_packages = false
 
 [rules]
@@ -42,7 +44,7 @@ RA303 = "error"
 RA103 = "off"
 ```
 
-The first and last sections above are example overrides. Defaults are an empty ignore list, complexity 25, packages excluded and the [catalog severities](rules.md). Values are `info`, `warning`, `error` or `off`. Unknown keys and rule IDs fail the scan. Use a positive integer threshold. Matches use a strict greater-than test.
+The first and last sections above are example overrides. Defaults are an empty ignore list, complexity 40, packages excluded and the [catalog severities](rules.md). Values are `info`, `warning`, `error` or `off`. Unknown keys and rule IDs fail the scan. Use a positive integer threshold. Matches use a strict greater-than test.
 
 SARIF and GitHub paths start at the working directory, so run RoAudit from the repository root. Other formats use paths relative to the scan root.
 

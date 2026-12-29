@@ -203,7 +203,10 @@ class RemoteTests(unittest.TestCase):
 
 class ApiTests(unittest.TestCase):
     def test_instance_parent_and_deprecated_classes(self):
-        self.assertEqual(found('Instance.new("Part", workspace)'), ["RA104"])
+        self.assertEqual(found('local p = Instance.new("Part", workspace) p.Anchored = true'), ["RA104"])
+        self.assertEqual(found('Instance.new("Folder", workspace).Name = "Coins"'), ["RA104"])
+        self.assertEqual(found('Instance.new("Part", workspace)'), [])
+        self.assertEqual(found('local c = Instance.new("UICorner", frame) c.CornerRadius = radius'), [])
         self.assertEqual(found('Instance.new("Part", nil) Instance.new("Part")'), [])
         self.assertEqual(found('Instance.new("BodyGyro")'), ["RA309"])
         self.assertEqual(found('local kind = "BodyGyro" Instance.new(kind)'), ["RA309"])
@@ -299,12 +302,12 @@ class ProjectRuleTests(unittest.TestCase):
         self.put("app/Page.luau", "wait()\nreturn game.ServerStorage.Items")
         self.put("game.project.json", json.dumps({"tree": {"StarterGui": {"$path": "app"}}}))
         self.put("roaudit.toml", '[rules]\nRA301 = "off"')
-        self.assertEqual(self.cli("--fail-on", "error"), 1)
+        self.assertEqual(self.cli("--fail-on", "error", "--suggestions"), 1)
         self.assertIn("RA402", self.out.getvalue())
         self.assertNotIn("RA301", self.out.getvalue())
         self.assertIn("roaudit.toml", self.err.getvalue())
         self.assertIn("game.project.json", self.err.getvalue())
-        self.assertEqual(self.cli("--no-config", "--no-project", "--fail-on", "error"), 0)
+        self.assertEqual(self.cli("--no-config", "--no-project", "--fail-on", "error", "--suggestions"), 0)
         self.assertIn("RA301", self.out.getvalue())
         self.assertEqual(self.err.getvalue(), "")
         self.put("other.project.json", "{}")

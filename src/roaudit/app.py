@@ -32,6 +32,7 @@ class App:
         self.target = target
         self.token = secrets.token_urlsafe(18)
         self.lock = threading.Lock()
+        self.last: dict | None = None
         self.deadline = time.monotonic() + IDLE_LIMIT
         app = self
 
@@ -65,15 +66,19 @@ class App:
         if self.target is None:
             raise ValueError("no file was chosen when the app started")
         notes: list[str] = []
-        return self._answer(scan(self.target, discover_files=True, notes=notes), self.target.name, notes)
+        excerpts: dict = {}
+        report = scan(self.target, discover_files=True, notes=notes, excerpts=excerpts)
+        return self._answer(report, self.target.name, notes, excerpts)
 
     def scan_upload(self, name: str, uploaded: dict[str, bytes]) -> dict:
         notes: list[str] = []
-        return self._answer(scan_files(uploaded, notes), name, notes)
+        excerpts: dict = {}
+        return self._answer(scan_files(uploaded, notes, excerpts), name, notes, excerpts)
 
-    @staticmethod
-    def _answer(report: dict, name: str, notes: list[str]) -> dict:
-        return {"name": name, "summary": summary(report), "notes": notes, "html": render_html(report)}
+    def _answer(self, report: dict, name: str, notes: list[str], excerpts: dict) -> dict:
+        self.last = report
+        html = render_html(report, excerpts, embedded=True)
+        return {"name": name, "summary": summary(report), "notes": notes, "html": html}
 
 
 def unpack(body: bytes) -> tuple[str, dict[str, bytes]]:
@@ -159,6 +164,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 "connect-src 'self'; frame-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
             )
             self._send(200, html.encode(), "text/html; charset=utf-8", {"Content-Security-Policy": policy})
+        elif action == "report" and self.owner.last is not None:
+            # A saved report may be shared, so it leaves out the code lines shown on screen.
+            self._send(200, render_html(self.owner.last).encode(), "text/html; charset=utf-8")
         elif action == "example":
             data = files("roaudit").joinpath("assets", "example.rbxlx").read_bytes()
             self._send(200, data, "application/octet-stream")

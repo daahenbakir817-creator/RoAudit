@@ -431,3 +431,15 @@ footer p { max-width: 86ch; margin-top: 10px }
   .ring, .badge { border: 1px solid CanvasText }
   .tab[aria-current], .button[aria-pressed=true] { border: 2px solid Highlight }
 }
+/* Several places, own code and exceptions */
+.location .more { margin-left: 8px; white-space: nowrap; font-family: "Segoe UI", sans-serif }
+.every, .excerpt, .ignore { padding: 0 20px 0 52px }
+.every p { margin: 14px 0 0 }
+.excerpt h3 { margin: 16px 0 6px; font-size: 1rem }
+.excerpt pre { margin: 0; padding: 12px 14px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bar); font-size: .84375rem; line-height: 1.6 }
+.excerpt span { display: block; white-space: pre }
+.excerpt .here { background: var(--mark); color: var(--ink) }
+.ignore { padding-bottom: 20px }
+#suggestions { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; margin-left: auto }
+[data-embedded] body > header .brand, [data-embedded] body > header h1 { display: none }
+@media (max-width: 700px) { .every, .excerpt, .ignore { padding-left: 16px; padding-right: 16px } }

@@ -9,17 +9,18 @@ from pathlib import Path, PurePosixPath
 from .syntax import nodes as n
 
 CYCLE = dict(
-    name="Circular module dependency",
+    name="Modules that load each other in a circle",
     category="Structure",
     effort="medium",
     severity="warning",
     confidence="medium",
-    description="An initialization-time require participates in a static cycle.",
-    explanation="If both modules initialize through these imports, one may try to load a module still initializing. Inspect the module links.",
-    fix="Extract shared definitions into an independent module or inject a dependency after initialization.",
+    description="This require is part of a circle of modules that need each other.",
+    explanation="One module starts loading before the other has finished. Studio can then stop with"
+    " an error about a recursive require.",
+    fix="Move what both modules need into a third module, or load one of them later, inside a function.",
     before="-- Inventory imports Prices\n-- Prices imports Inventory",
     after="-- Inventory and Prices both import Catalog\n-- Catalog imports neither",
-    limitation="Static paths approximate the instance tree. Conditional and deferred loads are excluded. Execution is not proven.",
+    limitation="Only require calls that run while a module loads are included.",
 )
 
 

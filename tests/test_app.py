@@ -51,8 +51,13 @@ class AppTests(unittest.TestCase):
         )
         answer = json.loads(body)
         self.assertEqual(response.status, 200)
-        self.assertIn("16 findings", answer["summary"])
+        self.assertIn("15 problems · 3 suggestions", answer["summary"])
         self.assertIn("<title>Project report", answer["html"])
+        # Code lines are shown on screen and left out of the saved file.
+        self.assertIn("InvokeClient(player) then", answer["html"])
+        response, saved = self.ask(app, "GET", f"/{app.token}/report")
+        self.assertIn(b"<title>Project report", saved)
+        self.assertNotIn(b"InvokeClient(player) then", saved)
 
     def test_folder_upload(self):
         app, _ = self.start()
@@ -61,7 +66,7 @@ class AppTests(unittest.TestCase):
             ("default.project.json", b'{"tree": {"StarterGui": {"$path": "app"}}}'),
         ]
         response, body = self.ask(app, "POST", f"/{app.token}/scan", pack("Game", files))
-        self.assertIn("1 findings", json.loads(body)["summary"])
+        self.assertIn("1 problem ", json.loads(body)["summary"])
         self.assertIn("default.project.json", json.loads(body)["notes"][0])
 
     def test_problems_are_explained(self):
@@ -104,10 +109,10 @@ class AppTests(unittest.TestCase):
             _, body = self.ask(app, "GET", f"/{app.token}/")
             self.assertIn(b'{"target": "a.luau"}', body)
             _, body = self.ask(app, "POST", f"/{app.token}/rescan")
-            self.assertIn("1 findings", json.loads(body)["summary"])
+            self.assertIn("1 suggestion", json.loads(body)["summary"])
             path.write_text("task.wait()", "utf-8")
             _, body = self.ask(app, "POST", f"/{app.token}/rescan")
-            self.assertIn("0 findings", json.loads(body)["summary"])
+            self.assertIn("0 suggestions", json.loads(body)["summary"])
 
     def test_closes_after_the_page_closes(self):
         app, thread = self.start()

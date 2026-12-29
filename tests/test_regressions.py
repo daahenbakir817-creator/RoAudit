@@ -155,11 +155,32 @@ class Regressions(unittest.TestCase):
                 "local amount = value.amount if type(amount) == 'number' then coins.Value += amount end"
             ),
             remote("settings[player] = value"),
-            remote("local n = tonumber(value) coins.Value += n"),
+            remote("local n = tonumber(value) if n > 0 and n < 10 then coins.Value += n end"),
             remote("if not isAdmin(player) then return end value:Destroy()"),
             remote("if player.UserId ~= game.CreatorId then return end value:Destroy()"),
             remote("lastMessage.text = value"),
         )
+
+    def test_d22_converting_a_value_is_not_a_check(self):
+        self.expect(
+            ["RA501"],
+            remote("coins.Value += tonumber(value)"),
+            remote("value = tonumber(value) or 0 coins.Value += value"),
+            remote("local n = math.floor(tonumber(value) or 0) coins.Value += n"),
+            remote("loadstring(value)()"),
+            remote("require(value)"),
+        )
+        self.expect([], remote("value = clean(value) coins.Value += value"))
+
+    def test_d23_last_run_and_cache_deeper_in_the_branch(self):
+        self.expect(
+            [],
+            frame("if done then connection:Disconnect() root:GetDescendants() end"),
+            frame(
+                "if not hidden[m] then if near then local list = {} root:GetDescendants() hidden[m] = list end end"
+            ),
+        )
+        self.expect(["RA101"], frame("root:GetDescendants() if done then connection:Disconnect() end"))
 
     def test_d7_queue_in_a_field_and_bounded_history(self):
         self.expect(["RA103"], "while #self.queue > 0 do work(table.remove(self.queue, 1)) end")
@@ -289,4 +310,6 @@ class Regressions(unittest.TestCase):
         # Two methods with one name: it is unclear which one runs.
         two = f"function A:Step() {scan_tree} end function B:Step() end "
         self.expect([], RUN + two + "run.Heartbeat:Connect(function() self:Step() end)")
-        self.expect(["RA104"], 'local new = Instance.new new("Part", workspace)')
+        self.expect(
+            ["RA104"], 'local new = Instance.new local p = new("Part", workspace) p.Anchored = true'
+        )

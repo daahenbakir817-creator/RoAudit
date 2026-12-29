@@ -53,150 +53,150 @@ def _rule(
 
 RULES = {
     "RA101": _rule(
-        "Tree traversal in a frame callback",
+        "Searches all objects every frame",
         "Performance",
         "warning",
         "medium",
         "medium",
-        description="A RunService callback calls GetDescendants().",
-        explanation="Each call builds a list of the entire subtree. Its cost can grow as your world grows.",
-        fix="For a fixed hierarchy, take one snapshot before connecting. For changing trees, track "
-        "additions and removals or reduce the scan frequency. Profile a representative scene.",
+        description="GetDescendants() runs inside code that runs every frame.",
+        explanation="This builds a list of everything inside an object about 60 times a second. The "
+        "bigger your game gets, the slower this becomes.",
+        fix="If the objects never change, make the list once before connecting. If they do "
+        "change, update the list with DescendantAdded and DescendantRemoving, or search "
+        "less often.",
         before="run.Heartbeat:Connect(function()\n    update(root:GetDescendants())\nend)",
         after="-- Only for a fixed tree\nlocal parts = root:GetDescendants()\n"
         "run.Heartbeat:Connect(function()\n    update(parts)\nend)",
-        limitation="The receiver type, tree size and existing throttling are unknown.",
+        limitation="RoAudit cannot see how many objects there are, or whether something else limits "
+        "how often this runs.",
     ),
     "RA102": _rule(
-        "Instance creation in a frame callback",
+        "Creates new objects every frame",
         "Performance",
         "info",
         "medium",
         "medium",
-        description="A RunService callback calls Instance.new().",
-        explanation="Repeated allocation and disposal can add work. Surviving instances may accumulate.",
-        fix="Measure instance counts first. For one persistent visual, create it once, update it "
-        "and destroy it when its owner stops.",
+        description="Instance.new() runs every frame.",
+        explanation="New objects appear about 60 times a second. If they are not removed they pile up, "
+        "and even removing them costs time.",
+        fix="Create the object once, change it every frame, and destroy it when it is no longer needed.",
         before='run.Heartbeat:Connect(function()\n    draw(Instance.new("Part"))\nend)',
         after='local part = Instance.new("Part")\nlocal connection = run.Heartbeat:Connect(function()\n'
         "    draw(part)\nend)\nowner.Destroying:Once(function()\n"
         "    connection:Disconnect()\n    part:Destroy()\nend)",
-        limitation="Conditions may limit allocations. Some effects need separate instances.",
+        limitation="Some effects really need a new object each time. Check how many objects exist "
+        "while the game runs.",
     ),
     "RA103": _rule(
-        "Front removal inside a loop",
+        "Slow way to empty a list",
         "Performance",
         "info",
         "medium",
         "medium",
-        description="The loop calls table.remove(list, 1) on an outer variable.",
-        explanation="Removing the first element shifts the remaining entries. Draining a large "
-        "array this way can take quadratic work.",
-        fix="For a fixed batch, process entries in order and clear the table once. For a live "
-        "queue, track head and tail indices and release consumed references.",
+        description="A loop takes items from the front of a list with table.remove(list, 1).",
+        explanation="Each removal moves every other item one place. With a long list this gets very slow.",
+        fix="If the list does not change meanwhile, loop over it once and clear it afterwards. "
+        "For a waiting line that keeps growing, remember the position of the first item "
+        "instead.",
         before="while #jobs > 0 do\n    work(table.remove(jobs, 1))\nend",
         after="-- A fixed batch that work() does not mutate\nfor _, job in ipairs(jobs) do\n"
         "    work(job)\nend\ntable.clear(jobs)",
-        limitation="Small arrays may be fine. The loop may exit early or process different tables.",
+        limitation="With short lists you will not notice any difference.",
     ),
     "RA201": _rule(
-        "Discarded connection in a frame callback",
+        "A new listener is added every frame",
         "Resources",
         "warning",
         "medium",
         "small",
-        description="A RunService callback connects a listener and discards the connection.",
-        explanation="If the signal survives, successive callbacks may leave multiple listeners "
-        "active and retain their captured values.",
-        fix="For a persistent signal, connect once outside the frame loop. Keep the handle and "
-        "disconnect it when the owner stops.",
+        description="Code that runs every frame connects a listener and forgets the connection.",
+        explanation="This connects again about 60 times a second. Old listeners keep running, so one "
+        "click can fire hundreds of times and the game gets slower and slower.",
+        fix="Connect once, outside the code that runs every frame. Keep the connection and "
+        "disconnect it when you no longer need it.",
         before="run.Heartbeat:Connect(function()\n    button.Activated:Connect(selectItem)\nend)",
         after="local handle = button.Activated:Connect(selectItem)\n"
         "owner.Destroying:Once(function()\n    handle:Disconnect()\nend)",
-        limitation="Custom signals and short-lived owners can clean up automatically. Verify the "
-        "listener lifetime before changing it.",
+        limitation="If the object with the event is destroyed right away, its listeners disappear with it.",
     ),
     "RA301": _rule(
-        "Legacy scheduler call",
+        "Old wait, spawn or delay",
         "Roblox",
         "info",
         "high",
         "small",
-        description="The script calls the global wait, spawn or delay function.",
-        explanation="Roblox deprecates these scheduling globals. The task library offers more "
-        "explicit control over when work resumes.",
-        fix="Consider task.wait, task.defer for deferred spawn, or task.delay. Check timing, "
-        "callback arguments and return values before migrating. task.spawn resumes immediately.",
+        description="The script uses the old global wait, spawn or delay.",
+        explanation="Roblox replaced these with the task library. The old versions can wait longer than"
+        " you ask when the game is busy.",
+        fix="Use task.wait, task.delay, and task.spawn or task.defer. task.spawn starts at "
+        "once, task.defer starts a moment later. Test the timing afterwards.",
         before="wait(1)\nspawn(refresh)\ndelay(2, stop)",
         after="task.wait(1)\ntask.defer(refresh)\ntask.delay(2, stop)",
-        limitation="Direct setfenv calls disable this check for that file. Indirect replacements can still change globals.",
+        limitation="Scripts that call setfenv are skipped, because they can change what these names mean.",
     ),
     "RA302": _rule(
-        "Function above complexity limit",
+        "Function with very many branches",
         "Quality",
         "info",
         "high",
         "large",
-        description="The function's decision count exceeds the configured complexity threshold.",
-        explanation="The score starts at one and adds a point per condition, loop and short-circuit "
-        "operator. More branches can make behavior harder to test.",
-        fix="Test the branches, then extract coherent decisions into small functions. For repeated "
-        "equality checks over fixed keys, consider a lookup table.",
+        description="This function makes many more decisions than usual.",
+        explanation="With so many paths through one function, it is easy to miss one when you test or "
+        "change it.",
+        fix="Move parts that belong together into smaller functions with clear names. A long "
+        "list of comparisons can often become a table.",
         before="-- Example with a low limit\nlocal function points(rank)\n"
         '    if rank == "gold" then return 3 end\n    if rank == "silver" then return 2 end\n'
         "    return 0\nend",
         after="local scores = {gold = 3, silver = 2}\nlocal function points(rank)\n"
         "    return scores[rank] or 0\nend",
-        limitation="The count is structural. A clear dispatcher can score highly. Nested functions "
-        "are scored separately.",
+        limitation="Only branches are counted. A long but simple list of choices can be perfectly fine.",
     ),
     "RA303": _rule(
-        "Repeated literal table key",
+        "The same key is used twice in a table",
         "Quality",
         "warning",
         "high",
         "small",
-        description="The same explicit key occurs more than once in one table constructor.",
-        explanation="Only one value can survive for this key. An entry may silently disappear.",
-        fix="Check which value was intended. Remove the duplicate or give distinct fields "
-        "different keys. Preserve any necessary side effects.",
+        description="A table has the same key more than once.",
+        explanation="Lua keeps only one of the values. The other one is lost without an error message.",
+        fix="Decide which value you meant. Remove the other one, or give it its own key.",
         before='local speed = {walk = 8, ["walk"] = 16}',
         after="local speed = {walk = 8, run = 16}",
-        limitation="Checks plain strings, identifiers, booleans and simple decimal integers. "
-        "Computed keys and implicit array indices are excluded.",
+        limitation="Only keys that are written out are compared, not keys that are calculated.",
     ),
     "RA304": _rule(
-        "Possible yield in a render callback",
+        "Waiting inside code that runs every frame",
         "Roblox",
         "warning",
         "medium",
         "medium",
-        description="A render callback uses task.wait or WaitForChild.",
-        explanation="A suspended callback can resume with stale frame state while subsequent "
-        "updates are already running.",
-        fix="Resolve dependencies before binding. Handle timeouts and streamed-out instances. "
-        "Use elapsed frame time to schedule work instead of sleeping in the callback.",
+        description="Code that runs before every frame uses task.wait or WaitForChild.",
+        explanation="The next frame does not wait for this one, so several copies run at the same time "
+        "and use old values.",
+        fix="Find the objects before you connect. To do something less often, add up the time "
+        "that passed instead of waiting.",
         before='run.PreRender:Connect(function()\n    draw(root:WaitForChild("Marker"))\nend)',
         after='local marker = root:WaitForChild("Marker", 5)\nif marker then\n'
         "    run.PreRender:Connect(function()\n        if marker.Parent == root then draw(marker) end\n"
         "    end)\nend",
-        limitation="A present child returns immediately. The receiver can also be a custom object.",
+        limitation="WaitForChild returns at once if the object already exists.",
     ),
     "RA305": _rule(
-        "Unchecked WaitForChild timeout",
+        "WaitForChild can return nil here",
         "Roblox",
         "warning",
         "medium",
         "small",
-        description="Code immediately accesses the result of WaitForChild with a numeric timeout.",
-        explanation="If the child does not arrive in time, Roblox returns nil. Indexing that "
-        "result or calling a method on it can stop this thread.",
-        fix="Store the result and handle a missing child explicitly. Decide whether to retry, "
-        "load a fallback or skip this update.",
+        description="The result of WaitForChild with a time limit is used without checking it.",
+        explanation="If the object does not appear in time, the result is nil and the next step stops "
+        "the script with an error.",
+        fix="Store the result and check it before you use it. Decide what should happen when "
+        "the object is missing.",
         before='root:WaitForChild("Marker", 5):Destroy()',
         after='local marker = root:WaitForChild("Marker", 5)\nif marker then\n    marker:Destroy()\nend',
-        limitation="Only direct accesses with literal numeric timeouts are checked. The child may already "
-        "exist. Direct inline pcall and xpcall callbacks are excluded.",
+        limitation="The object may always be there in practice. Only results that are used directly "
+        "are checked.",
     ),
 }
 
@@ -375,7 +375,7 @@ def _protected(node: n.Node, changed: set[str]) -> bool:
 
 
 def analyze(
-    chunk: ParsedChunk, max_complexity: int = 25, *, scores=None, changed=None
+    chunk: ParsedChunk, max_complexity: int = 40, *, scores=None, changed=None
 ) -> Iterator[tuple[str, n.Node]]:
     """Emit (rule ID, source node) pairs. Filtering belongs to the project layer."""
     if changed is None:

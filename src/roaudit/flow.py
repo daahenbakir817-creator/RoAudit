@@ -115,7 +115,9 @@ def place(expr: n.Node) -> tuple | None:
                     return None
                 path.append(("name", key.name, id(key.binding), *names))
         elif isinstance(expr, n.Name):
-            return (expr.name, id(expr.binding), *reversed(path))
+            # Every method has its own "self", which still means the same object.
+            identity = 0 if expr.name == "self" else id(expr.binding)
+            return (expr.name, identity, *reversed(path))
         else:
             return None
         expr = expr.object
@@ -202,17 +204,19 @@ class Guards:
         self._filled: dict[n.Block, set[tuple]] = {}
         self._returns: dict[n.Block, dict[tuple, int]] = {}
         self._index: dict[n.Block, dict[n.Node, int]] = {}
+        self._stopped: dict[n.Block, int | None] = {}
 
     def once(self, node: n.Node) -> bool:
-        child = node
+        child, filled = node, set()
         for parent in node.ancestors():
             if isinstance(parent, n.Function):
                 return False
             if isinstance(parent, n.Block):
-                if self._after_return(parent, child):
+                if self._after_return(parent, child) or self._after_disconnect(parent, child):
                     return True
+                filled |= self._assigned(parent)
             elif isinstance(parent, n.If) and isinstance(child, n.Block):
-                if self._missing(parent, child) & self._assigned(child):
+                if self._missing(parent, child) & filled:
                     return True
             elif isinstance(parent, n.Binary) and parent.op == "or" and child is parent.right:
                 stat = parent.parent
@@ -245,6 +249,22 @@ class Guards:
                             filled.add(key)
             self._filled[block] = filled
         return self._filled[block]
+
+    def _after_disconnect(self, block: n.Block, child: n.Node) -> bool:
+        """Code after ``connection:Disconnect()`` in the same block is the last run."""
+        if block not in self._stopped:
+            self._stopped[block] = next(
+                (
+                    index
+                    for index, stat in enumerate(block.body)
+                    if isinstance(stat, n.CallStat)
+                    and isinstance(stat.call, n.MethodCall)
+                    and stat.call.name in {"Disconnect", "UnbindFromRenderStep"}
+                ),
+                None,
+            )
+        stop = self._stopped[block]
+        return stop is not None and child.offset > block.body[stop].offset
 
     def _after_return(self, block: n.Block, child: n.Node) -> bool:
         """``if x then return end ... x = value`` leaves early on later runs."""

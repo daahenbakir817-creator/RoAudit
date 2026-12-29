@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark"{{embedded}}>
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{hash}}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -26,7 +26,7 @@
     </details>
     <section class="overview" aria-label="Current scan">
       <div class="distribution">
-        <div class="ring"><div><strong id="total"></strong><span>Findings</span></div></div>
+        <div class="ring"><div><strong id="total"></strong><span id="totalLabel">Problems</span></div></div>
         <div id="severities"></div>
       </div>
       <div class="coverage">
@@ -46,10 +46,11 @@
       <div class="toolbar">
         <label id="query"><i data-icon="search"></i><input id="search" type="search" aria-label="Search results" autocomplete="off"></label>
         <select id="severity" aria-label="Severity">
-          <option value="">All severities</option>
-          <option value="error">Error</option>
-          <option value="warning">Warning</option>
-          <option value="info">Info</option>
+          <option value="">Problems</option>
+          <option value="all">Problems and suggestions</option>
+          <option value="error">Errors</option>
+          <option value="warning">Warnings</option>
+          <option value="info">Suggestions</option>
         </select>
         <select id="confidence" aria-label="Confidence">
           <option value="">All confidence</option>
@@ -69,10 +70,10 @@
           <option value="lines">Most lines</option>
           <option value="path">File path</option>
         </select>
-        <button id="quick" class="button" aria-pressed="false" title="High confidence, small effort"><i data-icon="bolt"></i> Quick wins</button>
+        <button id="quick" class="button" aria-pressed="false" title="Problems with high confidence and a small fix"><i data-icon="bolt"></i> Quick wins</button>
       </div>
       <div id="complexity" hidden></div>
-      <div class="meta"><span id="summary" role="status"></span><button id="reset" hidden>Clear filters</button></div>
+      <div class="meta"><span id="summary" role="status"></span><button id="suggestions" hidden></button><button id="reset" hidden>Clear filters</button></div>
       <div id="list"></div>
       <div id="pagination"></div>
     </section>
@@ -81,8 +82,8 @@
       <span>Static review only. Use profiling to measure runtime impact.</span>
       <details>
         <summary>How to read this report</summary>
-        <p>Findings count reported rule matches after exclusions and suppressions. The overview always covers the current scan. A quick win is a high-confidence match with a small suggested change. Check the context before editing.</p>
-        <p>Severity describes potential impact. Confidence describes the strength of the static signal. Even a high-confidence match can be intentional. Click a finding for its reasoning and illustrative code.</p>
+        <p>Problems are errors and warnings: likely mistakes and risky patterns. Suggestions are smaller improvements and are hidden until you choose them. Quick wins are clear problems with a small fix.</p>
+        <p>Confidence says how sure RoAudit is that the pattern is there. It can still be intentional. Open a topic to read why it matters, what to try and when to ignore it.</p>
         <p>Coverage counts parsed scripts against discovered scripts. Most affected files are ranked by current finding count. For comparisons, new and resolved refer to differences from the selected baseline. Scope and configuration changes can also cause differences.</p>
         <p id="config"></p>
       </details>

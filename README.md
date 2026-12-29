@@ -41,8 +41,8 @@ RoAudit finds your Rojo project and `roaudit.toml` by itself. See the [command r
 
 | Area | Checks |
 | --- | --- |
-| Security | [RA501](docs/rules.md#ra501) a remote uses a value from the client without checking it |
-| Player data | [RA307](docs/rules.md#ra307) data store request without error handling · [RA308](docs/rules.md#ra308) competing `ProcessReceipt` callbacks |
+| Security | [RA502](docs/rules.md#ra502) hidden code in free models · [RA503](docs/rules.md#ra503) code loaded from someone else's asset · [RA501](docs/rules.md#ra501) a remote that lets a cheater choose a value |
+| Player data | [RA310](docs/rules.md#ra310) a failed load that can wipe saved data · [RA307](docs/rules.md#ra307) data store request without error handling · [RA308](docs/rules.md#ra308) competing `ProcessReceipt` callbacks |
 | Memory | [RA201](docs/rules.md#ra201) listener added every frame · [RA202](docs/rules.md#ra202) service listener added for every player, event or interface |
 | Structure | [RA401](docs/rules.md#ra401) circular `require` · [RA402](docs/rules.md#ra402) client code reading a server-only container · [RA404](docs/rules.md#ra404) one script copied into many objects |
 | Performance | [RA101](docs/rules.md#ra101) tree traversal every frame · [RA102](docs/rules.md#ra102) instances created every frame · [RA103](docs/rules.md#ra103) `table.remove(list, 1)` in a loop · [RA104](docs/rules.md#ra104) parent passed to `Instance.new` |

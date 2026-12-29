@@ -10,15 +10,15 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from . import __version__, graph, place, roblox, rules, sources
+from . import __version__, graph, hazards, place, roblox, rules, sources
 from .sources import linked, problem
 from .syntax import LuauSyntaxError, parse
 from .syntax import nodes as n
 
-CATALOG = dict(sorted({**rules.RULES, **roblox.RULES, "RA401": graph.CYCLE}.items()))
+CATALOG = dict(sorted({**rules.RULES, **roblox.RULES, **hazards.RULES, "RA401": graph.CYCLE}.items()))
 LEVELS = {"info": 1, "warning": 2, "error": 3}
 MAX_BYTES = 2 * 1024 * 1024
-DEFAULT_COMPLEXITY = 25
+DEFAULT_COMPLEXITY = 40
 #: A script copied at least this often in a place file is reported.
 MIN_COPIES = 3
 SUPPRESS = re.compile(r"--\s*roaudit-ignore-next-line\s+(RA\d{3})\s+--\s*(\S.*)")
@@ -100,6 +100,21 @@ def suppressions(chunk, path, errors):
     return ignored
 
 
+def _details(subject):
+    """Rules add a catalogued name, or the line of the handler a finding belongs to."""
+    if isinstance(subject, int):
+        return {"scope": subject}
+    return {"subject": subject} if subject else {}
+
+
+def _parse_problem(exc):
+    """Say what the parser expected, without repeating text from the script."""
+    if exc.message.startswith("expected "):
+        return "Not valid Luau: " + exc.message.split(" but found ")[0]
+    known = ("unterminated", "incomplete", "code is nested", "cannot assign", "malformed interpolated")
+    return "Not valid Luau: " + (exc.message if exc.message.startswith(known) else "unexpected symbol")
+
+
 def _scan_file(source, item, report, ignored, index, limit, emit, shared):
     path = item["path"]
     try:
@@ -121,7 +136,7 @@ def _scan_file(source, item, report, ignored, index, limit, emit, shared):
         chunk = parse(text)
     except LuauSyntaxError as exc:
         # The parser's raw error may contain a private token.
-        report["errors"].append(problem(path, "Unsupported or malformed Luau", exc.line, exc.column))
+        report["errors"].append(problem(path, _parse_problem(exc), exc.line, exc.column))
         return
     except (UnicodeError, RecursionError, ValueError, OverflowError):
         report["errors"].append(problem(path, "Invalid UTF-8, literal or nesting depth"))
@@ -129,6 +144,8 @@ def _scan_file(source, item, report, ignored, index, limit, emit, shared):
     except OSError:
         report["errors"].append(problem(path, "Cannot read file"))
         return
+    if shared["lines"] is not None:
+        shared["lines"][path] = text.split("\n")
     changed = rules.changed_globals(chunk)
     client = roblox.is_client(path, index.by_path.get(path))
     try:
@@ -138,7 +155,7 @@ def _scan_file(source, item, report, ignored, index, limit, emit, shared):
             for code, node in rules.analyze(chunk, limit, scores=scores, changed=changed)
         ]
         hits += [
-            (code, node, {"subject": subject} if subject else {})
+            (code, node, _details(subject))
             for code, node, subject in roblox.analyze(chunk, changed, client)
         ]
         receipts = roblox.receipts(chunk, changed)
@@ -194,10 +211,13 @@ def _duplicates(entries, emit):
             first[key] = path, line
 
 
-def scan(location, *, config=None, project=None, baseline=None, discover_files=False, notes=None):
+def scan(
+    location, *, config=None, project=None, baseline=None, discover_files=False, notes=None, excerpts=None
+):
     """Scan a folder, a Luau file, or a Roblox place or model file.
 
     With discover_files, conventional inputs are used when they are not passed explicitly.
+    A dict passed as excerpts receives the lines around each finding.
     """
     location = Path(location)
     if not location.exists() or linked(location):
@@ -227,13 +247,13 @@ def scan(location, *, config=None, project=None, baseline=None, discover_files=F
     else:
         found = sources.folder(root, single, options.ignore, options.packages, errors, MAX_BYTES)
     container = single.name if is_place else None
-    report, ignored = _review(found, options, mapping, errors, container)
+    report, ignored = _review(found, options, mapping, errors, container, excerpts)
     if baseline:
         compare(report, baseline, ignored)
     return report
 
 
-def scan_files(files, notes=None):
+def scan_files(files, notes=None, excerpts=None):
     """Scan files held in memory: one place or model file, or a set of relative paths."""
     notes = [] if notes is None else notes
     errors, container = [], None
@@ -252,10 +272,10 @@ def scan_files(files, notes=None):
         if name:
             mapping = _optional_mapping(name, lambda: graph.parse_mounts(files[name]), notes)
         found = sources.in_memory(files, options.ignore, options.packages, errors)
-    return _review(found, options, mapping, errors, container)[0]
+    return _review(found, options, mapping, errors, container, excerpts)[0]
 
 
-def _review(found, options, mapping, errors, container):
+def _review(found, options, mapping, errors, container, excerpts=None):
     limit, overrides = options.limit, options.overrides
     catalog = {
         code: {**rule, "severity": overrides.get(code, rule["severity"])} for code, rule in CATALOG.items()
@@ -286,7 +306,7 @@ def _review(found, options, mapping, errors, container):
     is_model = container is not None and container.lower().endswith((".rbxm", ".rbxmx"))
     index = graph.Index([source.path for source in found], mapping, known, rooted=not is_model)
     ignored, occurrences = set(), Counter()
-    shared = {"receipts": [], "bodies": [], "texts": {}}
+    shared = {"receipts": [], "bodies": [], "texts": {}, "lines": None if excerpts is None else {}}
 
     def emit(code, path, line, column, anchor, **detail):
         if code in disabled:
@@ -332,7 +352,21 @@ def _review(found, options, mapping, errors, container):
             f["rule"],
         )
     )
+    if excerpts is not None:
+        for finding in report["findings"]:
+            excerpts.setdefault(finding["path"], {})[finding["line"]] = _excerpt(
+                shared["lines"][finding["path"]], finding["line"]
+            )
     return report, ignored
+
+
+def _excerpt(lines, line):
+    """The line and its neighbours. Long gaps are shortened, because hidden code hides in them."""
+    result = []
+    for number in range(max(1, line - 2), min(len(lines), line + 2) + 1):
+        text = re.sub(r"[ \t]{60,}(?=\S)", " [many spaces] ", lines[number - 1]).expandtabs(4)
+        result.append([number, text[:240] + (" ..." if len(text) > 240 else "")])
+    return result
 
 
 def valid_path(s):

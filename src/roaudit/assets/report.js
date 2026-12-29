@@ -109,7 +109,10 @@
   const controls = ["severity", "confidence", "change", "search"];
 
   function overview() {
-    $("total").textContent = number(findings.length);
+    const problems = totals.error + totals.warning;
+    $("total").textContent = number(problems);
+    $("totalLabel").textContent = problems === 1 ? "Problem" : "Problems";
+    $("suggestions").onclick = () => select("findings", { severity: "info" }, true);
     if (findings.length >= 10000) $("total").style.fontSize = "1.25rem";
     let at = 0;
     const stops = [];
@@ -120,7 +123,7 @@
         stops.push("var(--" + severity + ") " + at + "% " + to + "%");
         at = to;
       }
-      const label = { error: "Errors", warning: "Warnings", info: "Info" }[severity];
+      const label = { error: "Errors", warning: "Warnings", info: "Suggestions" }[severity];
       const jump = button(severity, () => select("findings", { severity }, true),
                           icon(severity), label, el("strong", "", number(n)));
       jump.disabled = !n;
@@ -146,7 +149,7 @@
                           el("span", "truncate", file.instance ? file.instance.split(".").pop() : filename(file.path)), el("span", "track", fill),
                           el("strong", "", number(file.issues)));
       jump.title = shown(file.path);
-      jump.setAttribute("aria-label", file.path + ", " + count(file.issues, "finding"));
+      jump.setAttribute("aria-label", file.path + ", " + count(file.issues, "issue"));
       $("most").append(jump);
     }
     if (!$("most").children.length) $("most").textContent = "No current findings.";
@@ -209,9 +212,41 @@
   const instances = new Map(files.filter(f => f.instance).map(f => [f.path, f.instance]));
   const shown = path => instances.get(path) ?? path;
 
+  // Long paths may wrap after a separator, not in the middle of a name.
+  function breakable(path) {
+    const node = el("bdi");
+    for (const part of path.split(/(?<=[/.])/)) node.append(part, document.createElement("wbr"));
+    return node;
+  }
+
+  function excerpt(f) {
+    const lines = report.excerpts[f.path]?.[f.line];
+    if (!lines) return "";
+    return el("div", "excerpt", el("h3", "", "Your code"), el("pre", "", ...lines.map(([number, text]) =>
+      el("span", number === f.line ? "here" : "", String(number).padStart(5) + "  " + text + "\n"))));
+  }
+
+  function ignore(f) {
+    const comment = "-- roaudit-ignore-next-line " + f.rule + " -- reason";
+    const copy = button("button", async () => {
+      try {
+        await navigator.clipboard.writeText(comment);
+      } catch {
+        const area = el("textarea");
+        area.value = comment;
+        document.body.append(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+      }
+      copy.textContent = "Copied. Put it above the line and write your reason.";
+    }, "Copy ignore comment");
+    return el("div", "ignore", copy);
+  }
+
   function location(f) {
     // Bidirectional isolation keeps file names from reordering the line number.
-    const place = el("span", "location", el("bdi", "", shown(f.path)),
+    const place = el("span", "location", breakable(shown(f.path)),
       el("strong", "", ":" + f.line + ":" + f.column));
     if (f.others.length) place.append(el("small", "more", "+" + f.others.length + " more"));
     return place;
@@ -221,7 +256,7 @@
   function group(entries) {
     const groups = new Map();
     for (const f of entries) {
-      const key = JSON.stringify([f.rule, f.path, f.status, f.target ?? ""]);
+      const key = JSON.stringify([f.rule, f.path, f.status, f.target ?? "", f.scope ?? 0]);
       if (groups.has(key)) groups.get(key).others.push(f);
       else groups.set(key, { ...f, others: [] });
     }
@@ -257,7 +292,8 @@
     if (f.subject) info.append(" · " + f.subject);
     if (f.target) info.append(" → ", el("bdi", "", shown(f.target) + (f.target_line ? ":" + f.target_line : "")));
     if (f.status === "new" || f.status === "resolved") info.append(el("small", f.status, title(f.status)));
-    const badge = el("span", "badge " + rule.severity, icon(rule.severity), title(rule.severity));
+    const badge = el("span", "badge " + rule.severity, icon(rule.severity),
+      rule.severity === "info" ? "Suggestion" : title(rule.severity));
     const details = el("details", "issue",
       el("summary", "grid",
         el("span", "chevron", icon("arrow")), badge,
@@ -269,7 +305,7 @@
     details.addEventListener("toggle", () => {
       if (!details.open || details.children.length > 1) return;
       if (f.others.length) details.append(allLocations(f));
-      details.append(guidance(rule));
+      details.append(excerpt(f), guidance(rule), ignore(f));
     });
     return details;
   }
@@ -340,16 +376,21 @@
         const r = rules[f.rule];
         return (!state.path || f.path === state.path)
           && (!change || f.status === change)
-          && (!severity || r.severity === severity)
+          && (severity ? severity === "all" || r.severity === severity
+            : r.severity !== "info" || query || state.path || change)
           && (!confidence || r.confidence === confidence)
-          && (!state.quick || (r.confidence === "high" && r.effort === "small"))
+          && (!state.quick || (r.severity !== "info" && r.confidence === "high" && r.effort === "small"))
           && (!query || includes(query, f.path, shown(f.path), f.target ?? "", f.subject ?? "", f.rule, r.name, r.category, r.description));
       });
       const total = data.length;
+      const hiddenCount = !severity && !query && !state.path && !change && !state.quick ? totals.info : 0;
+      $("suggestions").hidden = !hiddenCount;
+      $("suggestions").textContent = "Show " + count(hiddenCount, "suggestion");
       data = group(data);
       row = findingRow;
-      noun = change === "resolved" ? "resolved finding" : total > data.length ? "topic" : "finding";
+      noun = change === "resolved" ? "resolved issue" : "issue";
       hint = (total > data.length ? "in " + count(total, "place") + "  ·  " : "")
+        + (hiddenCount ? count(hiddenCount, "suggestion") + " hidden  ·  " : "")
         + (state.quick ? "High confidence, small effort" : "Highest severity first");
       if (state.path) hint += " · " + shown(state.path);
       if (data.length) list.append(rowHeader(["", "Severity", "Finding", "Location", "Confidence", "Effort"]));
@@ -378,7 +419,8 @@
         : state.view === "dependencies" ? "No static dependencies resolved."
         : state.view === "files" || !files.length ? "No source files found."
         : errors.length ? "No findings reported. Check scan coverage above."
-        : "No findings for the enabled rules.";
+        : totals.info ? "No problems found. There are some suggestions."
+        : "No known problem patterns found. That does not prove that everything works.";
       list.append(el("p", "empty", empty));
     }
     const start = page * pageSize;

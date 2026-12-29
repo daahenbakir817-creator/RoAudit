@@ -66,6 +66,12 @@ def parser():
     check.add_argument(
         "--force", action="store_true", help="replace existing report files at explicit destinations"
     )
+    check.add_argument(
+        "--suggestions", action="store_true", help="also list suggestions in text and GitHub output"
+    )
+    check.add_argument(
+        "--include-code", action="store_true", help="put the lines around each finding in the HTML report"
+    )
     check.add_argument("--quiet", action="store_true", help="only print problems to stderr")
     return cli
 
@@ -88,7 +94,7 @@ def previous_report(path, fmt):
     if fmt == "html":
         return b"<title>Project report \xc2\xb7 RoAudit</title>" in header
     return re.match(
-        rb"(# )?RoAudit\n\n\d+/\d+ files \xc2\xb7 \d+ lines \xc2\xb7 \d+ findings", header
+        rb"(# )?RoAudit\n\n\d+/\d+ files \xc2\xb7 \d+ lines? \xc2\xb7 \d+ problems?", header
     ) is not None and header.startswith(b"# ") == (fmt == "markdown")
 
 
@@ -196,7 +202,7 @@ def main(argv=None):
         cli.error("a --no option cannot be combined with an explicit file")
     try:
         outputs = destinations(args)
-        notes = []
+        notes, excerpts = [], {} if args.include_code else None
         # False means "none", None means "look for one".
         result = scan(
             args.path,
@@ -205,18 +211,32 @@ def main(argv=None):
             baseline=args.baseline,
             discover_files=True,
             notes=notes,
+            excerpts=excerpts,
         )
         prefix = root_prefix(args.path)
         if not args.quiet:
             for note in notes:
                 print(f"roaudit: {note}", file=sys.stderr)
         for fmt, dest in outputs.items():
-            write_report(dest, render(result, fmt, args.new_only, prefix), args.force)
+            write_report(
+                dest,
+                render(result, fmt, args.new_only, prefix, fmt != "text" or args.suggestions, excerpts),
+                args.force,
+            )
         if not args.quiet:
             if outputs and args.format == "text":
                 print(summary(result))
             else:
-                print(render(result, args.format, args.new_only, prefix), end="")
+                print(
+                    render(
+                        result,
+                        args.format,
+                        args.new_only,
+                        prefix,
+                        args.suggestions or args.format == "markdown",
+                    ),
+                    end="",
+                )
         if result["errors"]:
             for error in result["errors"]:
                 print(

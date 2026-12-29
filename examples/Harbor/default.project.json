@@ -2,8 +2,21 @@
   "name": "Harbor",
   "tree": {
     "$className": "DataModel",
-    "ReplicatedStorage": { "Harbor": { "$path": "shared" } },
-    "StarterPlayer": { "StarterPlayerScripts": { "$path": "client" } },
-    "ServerScriptService": { "$path": "server" }
+    "ReplicatedStorage": {
+      "Harbor": {
+        "$path": "shared"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "$path": "client"
+      }
+    },
+    "ServerScriptService": {
+      "$path": "server"
+    },
+    "Workspace": {
+      "$path": "world"
+    }
   }
 }

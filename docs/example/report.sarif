@@ -26,7 +26,7 @@
             }
           ],
           "message": {
-            "text": "A client script looks inside ServerStorage or ServerScriptService. (ServerStorage) Move shared content to ReplicatedStorage, or ask the server through a remote."
+            "text": "A client script looks inside ServerStorage or ServerScriptService. (ServerStorage) Move what players need to ReplicatedStorage, or ask the server for it with a remote."
           },
           "partialFingerprints": {
             "roaudit/v1": "6d4c6bf9c5a69199c036ac36a582a162422da1161597f81dce6a0e172d631f94"
@@ -49,7 +49,7 @@
             }
           ],
           "message": {
-            "text": "A RunService callback calls GetDescendants(). For a fixed hierarchy, take one snapshot before connecting. For changing trees, track additions and removals or reduce the scan frequency. Profile a representative scene."
+            "text": "GetDescendants() runs inside code that runs every frame. If the objects never change, make the list once before connecting. If they do change, update the list with DescendantAdded and DescendantRemoving, or search less often."
           },
           "partialFingerprints": {
             "roaudit/v1": "ee6f93e82f65d93c857e774e4bd9cef4dd90737263daf64d6ee454c74d5f3c5f"
@@ -72,7 +72,7 @@
             }
           ],
           "message": {
-            "text": "A RunService callback connects a listener and discards the connection. For a persistent signal, connect once outside the frame loop. Keep the handle and disconnect it when the owner stops."
+            "text": "Code that runs every frame connects a listener and forgets the connection. Connect once, outside the code that runs every frame. Keep the connection and disconnect it when you no longer need it."
           },
           "partialFingerprints": {
             "roaudit/v1": "bd9db43681c9cd654c4b39234805dc40e210b689ca3f290d5866373fdb7f4009"
@@ -95,7 +95,7 @@
             }
           ],
           "message": {
-            "text": "A render callback uses task.wait or WaitForChild. Resolve dependencies before binding. Handle timeouts and streamed-out instances. Use elapsed frame time to schedule work instead of sleeping in the callback."
+            "text": "Code that runs before every frame uses task.wait or WaitForChild. Find the objects before you connect. To do something less often, add up the time that passed instead of waiting."
           },
           "partialFingerprints": {
             "roaudit/v1": "f8413008d9041d301a63969d1f827268912dac4d490a01992eb9f4911c10ad66"
@@ -118,7 +118,7 @@
             }
           ],
           "message": {
-            "text": "Code immediately accesses the result of WaitForChild with a numeric timeout. Store the result and handle a missing child explicitly. Decide whether to retry, load a fallback or skip this update."
+            "text": "The result of WaitForChild with a time limit is used without checking it. Store the result and check it before you use it. Decide what should happen when the object is missing."
           },
           "partialFingerprints": {
             "roaudit/v1": "25a2b836a1b2a7e7294d445a1c68c36e1365fd58a00ab46fcd89fad953cdc3c7"
@@ -141,7 +141,7 @@
             }
           ],
           "message": {
-            "text": "A data store request runs outside pcall. Wrap the request in pcall, check the result and decide what happens on failure. Never save default data after a failed load."
+            "text": "A data store request runs without pcall. Wrap the request in pcall and decide what happens when it fails. After a failed load, never save starting values over the real data."
           },
           "partialFingerprints": {
             "roaudit/v1": "39a99105fcf673be7eb717ba94c76976dfe054061eb2ad5125f17fb97e55541e"
@@ -164,7 +164,7 @@
             }
           ],
           "message": {
-            "text": "A repeating event handler connects to a service event and discards the connection. Keep the connection and disconnect it when its owner goes away, or connect once outside the handler and loop over the current owners."
+            "text": "An event that fires many times connects to a game service each time and forgets the connection. Keep the connection and disconnect it when the player leaves or the screen closes. Or connect once and loop over the players inside."
           },
           "partialFingerprints": {
             "roaudit/v1": "34f4e670adee32a19db1e47a364fcc729c9e616ebcc8cc88c834edec26f30414"
@@ -187,7 +187,7 @@
             }
           ],
           "message": {
-            "text": "The script calls RemoteFunction:InvokeClient. Send a RemoteEvent and let the client answer with its own RemoteEvent. Track a deadline on the server and validate the answer."
+            "text": "The server calls InvokeClient. Send a RemoteEvent, and let the client answer with another RemoteEvent. Stop waiting after a while and check the answer."
           },
           "partialFingerprints": {
             "roaudit/v1": "af33f5b19bad39745b65ab7e446ee37f2a472162c76f7738004d899f897ac00a"
@@ -210,7 +210,7 @@
             }
           ],
           "message": {
-            "text": "A server remote handler acts on a client argument that it never checks. Check the type, range and ownership on the server before using the value. For amounts, also reject NaN, or look the amount up on the server instead."
+            "text": "The server uses a value from a remote without checking it. Let the server decide. Look up prices and amounts on the server, check that the player owns the item, and check the type and size of every number."
           },
           "partialFingerprints": {
             "roaudit/v1": "b98d8719e1596cd0bc766c53c6441af0a5169bc8896177677618faf76ea35559"
@@ -233,7 +233,7 @@
             }
           ],
           "message": {
-            "text": "A server remote handler acts on a client argument that it never checks. Check the type, range and ownership on the server before using the value. For amounts, also reject NaN, or look the amount up on the server instead."
+            "text": "The server uses a value from a remote without checking it. Let the server decide. Look up prices and amounts on the server, check that the player owns the item, and check the type and size of every number."
           },
           "partialFingerprints": {
             "roaudit/v1": "9edfcff45d81622df6c6a434a7768c3216564bb137e037993448f7488633aeb5"
@@ -256,7 +256,7 @@
             }
           ],
           "message": {
-            "text": "An initialization-time require participates in a static cycle. \u2192 shared/Schedule.luau Extract shared definitions into an independent module or inject a dependency after initialization."
+            "text": "This require is part of a circle of modules that need each other. \u2192 shared/Schedule.luau Move what both modules need into a third module, or load one of them later, inside a function."
           },
           "partialFingerprints": {
             "roaudit/v1": "86c579f11594594a747f8dbc2e769a2bdcf9c012bc008b553237b1d293d63f0d"
@@ -279,7 +279,7 @@
             }
           ],
           "message": {
-            "text": "The same explicit key occurs more than once in one table constructor. Check which value was intended. Remove the duplicate or give distinct fields different keys. Preserve any necessary side effects."
+            "text": "A table has the same key more than once. Decide which value you meant. Remove the other one, or give it its own key."
           },
           "partialFingerprints": {
             "roaudit/v1": "c1aaaae420d2ed96b6dbf6f0a0ab03a02a6f63aaa12961c289629cf13cbcc4f8"
@@ -302,7 +302,7 @@
             }
           ],
           "message": {
-            "text": "An initialization-time require participates in a static cycle. \u2192 shared/Berths.luau Extract shared definitions into an independent module or inject a dependency after initialization."
+            "text": "This require is part of a circle of modules that need each other. \u2192 shared/Berths.luau Move what both modules need into a third module, or load one of them later, inside a function."
           },
           "partialFingerprints": {
             "roaudit/v1": "8e452432c663cee2dde99572c7b1e8d370fb907c1141cb252d96574adb4fb9db"
@@ -325,7 +325,7 @@
             }
           ],
           "message": {
-            "text": "A RunService callback calls Instance.new(). Measure instance counts first. For one persistent visual, create it once, update it and destroy it when its owner stops."
+            "text": "Instance.new() runs every frame. Create the object once, change it every frame, and destroy it when it is no longer needed."
           },
           "partialFingerprints": {
             "roaudit/v1": "1b5ac48a0b9e04b9dfdc9f732a397114496f0d28c2ebd6f467d5b81aa1e0c5c4"
@@ -348,7 +348,7 @@
             }
           ],
           "message": {
-            "text": "The script calls the global wait, spawn or delay function. Consider task.wait, task.defer for deferred spawn, or task.delay. Check timing, callback arguments and return values before migrating. task.spawn resumes immediately."
+            "text": "The script uses the old global wait, spawn or delay. Use task.wait, task.delay, and task.spawn or task.defer. task.spawn starts at once, task.defer starts a moment later. Test the timing afterwards."
           },
           "partialFingerprints": {
             "roaudit/v1": "621bd5801077cefc3791da7aedf1367505c8d6fc69e6890c03730d64414d6761"
@@ -371,7 +371,7 @@
             }
           ],
           "message": {
-            "text": "The loop calls table.remove(list, 1) on an outer variable. For a fixed batch, process entries in order and clear the table once. For a live queue, track head and tail indices and release consumed references."
+            "text": "A loop takes items from the front of a list with table.remove(list, 1). If the list does not change meanwhile, loop over it once and clear it afterwards. For a waiting line that keeps growing, remember the position of the first item instead."
           },
           "partialFingerprints": {
             "roaudit/v1": "5afc14524856ddd70a0c2138dc6437c9089c778be4dc7e6ac65e060d9ff4e79d"
@@ -388,14 +388,14 @@
                 "level": "warning"
               },
               "fullDescription": {
-                "text": "A RunService callback calls GetDescendants()."
+                "text": "GetDescendants() runs inside code that runs every frame."
               },
               "help": {
-                "text": "Each call builds a list of the entire subtree. Its cost can grow as your world grows. For a fixed hierarchy, take one snapshot before connecting. For changing trees, track additions and removals or reduce the scan frequency. Profile a representative scene."
+                "text": "This builds a list of everything inside an object about 60 times a second. The bigger your game gets, the slower this becomes. If the objects never change, make the list once before connecting. If they do change, update the list with DescendantAdded and DescendantRemoving, or search less often."
               },
               "id": "RA101",
               "shortDescription": {
-                "text": "Tree traversal in a frame callback"
+                "text": "Searches all objects every frame"
               }
             },
             {
@@ -403,14 +403,14 @@
                 "level": "note"
               },
               "fullDescription": {
-                "text": "A RunService callback calls Instance.new()."
+                "text": "Instance.new() runs every frame."
               },
               "help": {
-                "text": "Repeated allocation and disposal can add work. Surviving instances may accumulate. Measure instance counts first. For one persistent visual, create it once, update it and destroy it when its owner stops."
+                "text": "New objects appear about 60 times a second. If they are not removed they pile up, and even removing them costs time. Create the object once, change it every frame, and destroy it when it is no longer needed."
               },
               "id": "RA102",
               "shortDescription": {
-                "text": "Instance creation in a frame callback"
+                "text": "Creates new objects every frame"
               }
             },
             {
@@ -418,14 +418,14 @@
                 "level": "note"
               },
               "fullDescription": {
-                "text": "The loop calls table.remove(list, 1) on an outer variable."
+                "text": "A loop takes items from the front of a list with table.remove(list, 1)."
               },
               "help": {
-                "text": "Removing the first element shifts the remaining entries. Draining a large array this way can take quadratic work. For a fixed batch, process entries in order and clear the table once. For a live queue, track head and tail indices and release consumed references."
+                "text": "Each removal moves every other item one place. With a long list this gets very slow. If the list does not change meanwhile, loop over it once and clear it afterwards. For a waiting line that keeps growing, remember the position of the first item instead."
               },
               "id": "RA103",
               "shortDescription": {
-                "text": "Front removal inside a loop"
+                "text": "Slow way to empty a list"
               }
             },
             {
@@ -433,14 +433,14 @@
                 "level": "note"
               },
               "fullDescription": {
-                "text": "Instance.new receives a parent as its second argument."
+                "text": "Instance.new gets a parent, and properties are set afterwards."
               },
               "help": {
-                "text": "The instance enters the tree before its properties are set, so each later property change can trigger extra replication, layout or physics work. Roblox recommends setting Parent last. Create the instance without a parent, set its properties, then assign Parent."
+                "text": "The object is already in the game when its properties change. Each change can cost extra work. Roblox recommends setting Parent last. Create the object without a parent, set its properties, and set Parent as the last step."
               },
               "id": "RA104",
               "shortDescription": {
-                "text": "Parent passed to Instance.new"
+                "text": "Parent is set before the other properties"
               }
             },
             {
@@ -448,14 +448,14 @@
                 "level": "warning"
               },
               "fullDescription": {
-                "text": "A RunService callback connects a listener and discards the connection."
+                "text": "Code that runs every frame connects a listener and forgets the connection."
               },
               "help": {
-                "text": "If the signal survives, successive callbacks may leave multiple listeners active and retain their captured values. For a persistent signal, connect once outside the frame loop. Keep the handle and disconnect it when the owner stops."
+                "text": "This connects again about 60 times a second. Old listeners keep running, so one click can fire hundreds of times and the game gets slower and slower. Connect once, outside the code that runs every frame. Keep the connection and disconnect it when you no longer need it."
               },
               "id": "RA201",
               "shortDescription": {
-                "text": "Discarded connection in a frame callback"
+                "text": "A new listener is added every frame"
               }
             },
             {
@@ -463,14 +463,14 @@
                 "level": "warning"
               },
               "fullDescription": {
-                "text": "A repeating event handler connects to a service event and discards the connection."
+                "text": "An event that fires many times connects to a game service each time and forgets the connection."
               },
               "help": {
-                "text": "Services live as long as the server or client. Every time the outer event fires, or the interface component appears, one more listener stays active and keeps its captured values, such as a player who already left. Keep the connection and disconnect it when its owner goes away, or connect once outside the handler and loop over the current owners."
+                "text": "Each time this runs, one more listener is added. It keeps running after the player has left or the screen has closed, so a server that runs for a long time gets slower. Keep the connection and disconnect it when the player leaves or the screen closes. Or connect once and loop over the players inside."
               },
               "id": "RA202",
               "shortDescription": {
-                "text": "Service listener added by a repeating event"
+                "text": "Listeners pile up and are never removed"
               }
             },
             {
@@ -478,14 +478,14 @@
                 "level": "note"
               },
               "fullDescription": {
-                "text": "The script calls the global wait, spawn or delay function."
+                "text": "The script uses the old global wait, spawn or delay."
               },
               "help": {
-                "text": "Roblox deprecates these scheduling globals. The task library offers more explicit control over when work resumes. Consider task.wait, task.defer for deferred spawn, or task.delay. Check timing, callback arguments and return values before migrating. task.spawn resumes immediately."
+                "text": "Roblox replaced these with the task library. The old versions can wait longer than you ask when the game is busy. Use task.wait, task.delay, and task.spawn or task.defer. task.spawn starts at once, task.defer starts a moment later. Test the timing afterwards."
               },
               "id": "RA301",
               "shortDescription": {
-                "text": "Legacy scheduler call"
+                "text": "Old wait, spawn or delay"
               }
             },
             {
@@ -493,14 +493,14 @@
                 "level": "note"
               },
               "fullDescription": {
-                "text": "The function's decision count exceeds the configured complexity threshold."
+                "text": "This function makes many more decisions than usual."
               },
               "help": {
-                "text": "The score starts at one and adds a point per condition, loop and short-circuit operator. More branches can make behavior harder to test. Test the branches, then extract coherent decisions into small functions. For repeated equality checks over fixed keys, consider a lookup table."
+                "text": "With so many paths through one function, it is easy to miss one when you test or change it. Move parts that belong together into smaller functions with clear names. A long list of comparisons can often become a table."
               },
               "id": "RA302",
               "shortDescription": {
-                "text": "Function above complexity limit"
+                "text": "Function with very many branches"
               }
             },
             {
@@ -508,14 +508,14 @@
                 "level": "warning"
               },
               "fullDescription": {
-                "text": "The same explicit key occurs more than once in one table constructor."
+                "text": "A table has the same key more than once."
               },
               "help": {
-                "text": "Only one value can survive for this key. An entry may silently disappear. Check which value was intended. Remove the duplicate or give distinct fields different keys. Preserve any necessary side effects."
+                "text": "Lua keeps only one of the values. The other one is lost without an error message. Decide which value you meant. Remove the other one, or give it its own key."
               },
               "id": "RA303",
               "shortDescription": {
-                "text": "Repeated literal table key"
+                "text": "The same key is used twice in a table"
               }
             },
             {
@@ -523,14 +523,14 @@
                 "level": "warning"
               },
               "fullDescription": {
-                "text": "A render callback uses task.wait or WaitForChild."
+                "text": "Code that runs before every frame uses task.wait or WaitForChild."
               },
               "help": {
-                "text": "A suspended callback can resume with stale frame state while subsequent updates are already running. Resolve dependencies before binding. Handle timeouts and streamed-out instances. Use elapsed frame time to schedule work instead of sleeping in the callback."
+                "text": "The next frame does not wait for this one, so several copies run at the same time and use old values. Find the objects before you connect. To do something less often, add up the time that passed instead of waiting."
               },
               "id": "RA304",
               "shortDescription": {
-                "text": "Possible yield in a render callback"
+                "text": "Waiting inside code that runs every frame"
               }
             },
             {
@@ -538,14 +538,14 @@
                 "level": "warning"
               },
               "fullDescription": {
-                "text": "Code immediately accesses the result of WaitForChild with a numeric timeout."
+                "text": "The result of WaitForChild with a time limit is used without checking it."
               },
               "help": {
-                "text": "If the child does not arrive in time, Roblox returns nil. Indexing that result or calling a method on it can stop this thread. Store the result and handle a missing child explicitly. Decide whether to retry, load a fallback or skip this update."
+                "text": "If the object does not appear in time, the result is nil and the next step stops the script with an error. Store the result and check it before you use it. Decide what should happen when the object is missing."
               },
               "id": "RA305",
               "shortDescription": {
-                "text": "Unchecked WaitForChild timeout"
+                "text": "WaitForChild can return nil here"
               }
             },
             {
@@ -553,14 +553,14 @@
                 "level": "warning"
               },
               "fullDescription": {
-                "text": "The script calls RemoteFunction:InvokeClient."
+                "text": "The server calls InvokeClient."
               },
               "help": {
-                "text": "If the client never returns, this server thread waits forever. If the client errors or leaves, the call errors on the server. Send a RemoteEvent and let the client answer with its own RemoteEvent. Track a deadline on the server and validate the answer."
+                "text": "A player's game may never answer. Then this server code waits forever. If the player leaves or their script fails, the server gets an error. Send a RemoteEvent, and let the client answer with another RemoteEvent. Stop waiting after a while and check the answer."
               },
               "id": "RA306",
               "shortDescription": {
-                "text": "Server waits for a client reply"
+                "text": "The server waits for a player's answer"
               }
             },
             {
@@ -568,14 +568,14 @@
                 "level": "warning"
               },
               "fullDescription": {
-                "text": "A data store request runs outside pcall."
+                "text": "A data store request runs without pcall."
               },
               "help": {
-                "text": "Data store requests are network calls that can fail. An uncaught error stops this thread, which can skip loading or saving a player's data. Wrap the request in pcall, check the result and decide what happens on failure. Never save default data after a failed load."
+                "text": "Data stores fail now and then. Without pcall, the error stops this code, so loading or saving can be skipped for a player. Wrap the request in pcall and decide what happens when it fails. After a failed load, never save starting values over the real data."
               },
               "id": "RA307",
               "shortDescription": {
-                "text": "Data store request without error handling"
+                "text": "A data store error can stop this script"
               }
             },
             {
@@ -583,14 +583,14 @@
                 "level": "error"
               },
               "fullDescription": {
-                "text": "More than one file assigns MarketplaceService.ProcessReceipt."
+                "text": "More than one script sets ProcessReceipt."
               },
               "help": {
-                "text": "The callback holds one function. A later assignment replaces an earlier one, so some purchases may never be granted. Keep one receipt handler on the server and dispatch by ProductId inside it."
+                "text": "Roblox keeps only one ProcessReceipt function. The last script wins, so players may pay for products that the other script should have given. Handle all purchases in one server script, and choose what to give by ProductId."
               },
               "id": "RA308",
               "shortDescription": {
-                "text": "ProcessReceipt assigned in several scripts"
+                "text": "Purchases can get lost"
               }
             },
             {
@@ -598,14 +598,29 @@
                 "level": "note"
               },
               "fullDescription": {
-                "text": "The script uses a class or method that Roblox marks as deprecated."
+                "text": "The script uses something that Roblox marks as deprecated."
               },
               "help": {
-                "text": "Deprecated APIs keep working for now but receive no improvements. Use mover constraints such as LinearVelocity, AlignOrientation and AlignPosition, or Workspace:Raycast and Workspace:GetPartBoundsInBox. Test, because behavior differs."
+                "text": "It still works, but Roblox no longer improves it and advises using the newer version. For FindPartOnRay use workspace:Raycast. For FindPartsInRegion3 use workspace:GetPartBoundsInBox. For Body movers use constraints such as LinearVelocity and AlignOrientation. They work a little differently, so test the result."
               },
               "id": "RA309",
               "shortDescription": {
-                "text": "Deprecated Roblox API"
+                "text": "Old Roblox feature"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "A failed GetAsync is ignored, and the same data store is saved later without a check."
+              },
+              "help": {
+                "text": "Data stores fail now and then. If loading fails here, the player continues with starting values. The next save writes those over the real data, and the player loses everything. Remember that loading failed and do not save for that player. Try again a few times, or ask the player to rejoin. Test it by making the load fail on purpose."
+              },
+              "id": "RA310",
+              "shortDescription": {
+                "text": "A failed load can wipe saved data"
               }
             },
             {
@@ -613,14 +628,14 @@
                 "level": "warning"
               },
               "fullDescription": {
-                "text": "An initialization-time require participates in a static cycle."
+                "text": "This require is part of a circle of modules that need each other."
               },
               "help": {
-                "text": "If both modules initialize through these imports, one may try to load a module still initializing. Inspect the module links. Extract shared definitions into an independent module or inject a dependency after initialization."
+                "text": "One module starts loading before the other has finished. Studio can then stop with an error about a recursive require. Move what both modules need into a third module, or load one of them later, inside a function."
               },
               "id": "RA401",
               "shortDescription": {
-                "text": "Circular module dependency"
+                "text": "Modules that load each other in a circle"
               }
             },
             {
@@ -631,11 +646,11 @@
                 "text": "A client script looks inside ServerStorage or ServerScriptService."
               },
               "help": {
-                "text": "Contents of these services never reach clients. A direct access errors and WaitForChild waits for something that will not arrive. Move shared content to ReplicatedStorage, or ask the server through a remote."
+                "text": "Players never receive what is inside these folders. The script gets an error, or WaitForChild waits forever. Move what players need to ReplicatedStorage, or ask the server for it with a remote."
               },
               "id": "RA402",
               "shortDescription": {
-                "text": "Client code reads a server-only container"
+                "text": "Players cannot see this server folder"
               }
             },
             {
@@ -643,14 +658,14 @@
                 "level": "note"
               },
               "fullDescription": {
-                "text": "A function body is token-for-token identical to an earlier one."
+                "text": "Two functions contain exactly the same code."
               },
               "help": {
-                "text": "A fix applied to one copy is easily forgotten in the others. Move the shared code into one module and require it where needed."
+                "text": "If you fix a bug in one copy, it is easy to forget the other. Put the function in one ModuleScript and use it from both places."
               },
               "id": "RA403",
               "shortDescription": {
-                "text": "Duplicated function body"
+                "text": "The same function exists twice"
               }
             },
             {
@@ -658,14 +673,14 @@
                 "level": "note"
               },
               "fullDescription": {
-                "text": "The place file contains the same script several times."
+                "text": "The game contains the same script several times."
               },
               "help": {
-                "text": "Every copy runs separately and must be fixed separately. Forgotten copies are a common source of bugs that seem to come back. Keep one script. Give the objects a tag and let that script handle every tagged object through CollectionService."
+                "text": "Every copy runs by itself, and every copy must be fixed separately. A forgotten copy is a common reason that a bug seems to come back. Keep one script. Give the objects a tag and let that script handle every tagged object through CollectionService."
               },
               "id": "RA404",
               "shortDescription": {
-                "text": "Script copied into many places"
+                "text": "The same script is copied into many objects"
               }
             },
             {
@@ -673,14 +688,44 @@
                 "level": "warning"
               },
               "fullDescription": {
-                "text": "A server remote handler acts on a client argument that it never checks."
+                "text": "The server uses a value from a remote without checking it."
               },
               "help": {
-                "text": "A client can send any value of any type. Acting on it directly can let one player destroy objects or set their own currency. Check the type, range and ownership on the server before using the value. For amounts, also reject NaN, or look the amount up on the server instead."
+                "text": "Exploiters can call this remote with any value they like. Here that value is used directly, for example to change coins, deal damage or destroy an object. Let the server decide. Look up prices and amounts on the server, check that the player owns the item, and check the type and size of every number."
               },
               "id": "RA501",
               "shortDescription": {
-                "text": "Unchecked value from a client"
+                "text": "A cheater can choose this value"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "This script hides what it does."
+              },
+              "help": {
+                "text": "It pushes code far off the screen, or disguises a call that loads code from someone else's asset. Free models with a backdoor do this. Such code can give a stranger control of your game. Do not play or publish the game yet. Look at the marked line, scroll far to the right, and delete the script unless you know exactly what it does. Then check the rest of that model."
+              },
+              "id": "RA502",
+              "shortDescription": {
+                "text": "Hidden code"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "The script calls require with an asset ID."
+              },
+              "help": {
+                "text": "The code comes from Roblox when the game runs. Its owner can change it at any time, and your game runs the new version without asking you. Check who owns the asset. If you do not know the owner, remove the script. If you trust it, consider keeping a copy of the module inside your game."
+              },
+              "id": "RA503",
+              "shortDescription": {
+                "text": "Loads code from another asset"
               }
             }
           ],

@@ -1,6 +1,6 @@
 # Explicitly pass --config examples/settings.example.toml to use these settings.
 ignore = ["vendor/*", "*.spec.luau"]
-max_complexity = 25
+max_complexity = 40
 include_packages = false
 
 [rules]

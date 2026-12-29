@@ -177,11 +177,16 @@
   });
   $("again").onclick = () => run(repeat);
   $("other").onclick = () => { document.title = "RoAudit"; show("start"); };
-  $("save").onclick = () => {
+  // The saved file leaves out the code lines shown here, so it can be shared.
+  $("save").onclick = async () => {
     const link = document.createElement("a");
-    link.href = frameUrl;
+    const url = URL.createObjectURL(await (await fetch("report")).blob());
+    link.href = url;
     link.download = "roaudit-report.html";
     link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    $("save").textContent = "Saved to your downloads";
+    setTimeout(() => { $("save").textContent = "Save report"; }, 4000);
   };
 
   // Tell the app that the page is still open, so it can close itself afterwards.

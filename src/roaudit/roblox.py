@@ -19,91 +19,92 @@ from .flow import (
     scope,
     service,
 )
+from .hazards import hidden_code, unsafe_loads
 from .rules import _rule
 from .syntax import nodes as n
 from .syntax.parser import ParsedChunk
 
 RULES = {
     "RA104": _rule(
-        "Parent passed to Instance.new",
+        "Parent is set before the other properties",
         "Performance",
         "info",
         "high",
         "small",
-        description="Instance.new receives a parent as its second argument.",
-        explanation="The instance enters the tree before its properties are set, so each later "
-        "property change can trigger extra replication, layout or physics work. Roblox recommends "
-        "setting Parent last.",
-        fix="Create the instance without a parent, set its properties, then assign Parent.",
+        description="Instance.new gets a parent, and properties are set afterwards.",
+        explanation="The object is already in the game when its properties change. Each change can cost"
+        " extra work. Roblox recommends setting Parent last.",
+        fix="Create the object without a parent, set its properties, and set Parent as the last step.",
         before='local part = Instance.new("Part", workspace)\npart.Anchored = true',
         after='local part = Instance.new("Part")\npart.Anchored = true\npart.Parent = workspace',
         limitation="The cost is small for rarely created instances or when no property is set afterwards.",
     ),
     "RA202": _rule(
-        "Service listener added by a repeating event",
+        "Listeners pile up and are never removed",
         "Resources",
         "warning",
         "medium",
         "medium",
-        description="A repeating event handler connects to a service event and discards the connection.",
-        explanation="Services live as long as the server or client. Every time the outer event fires, or the "
-        "interface component appears, one more listener stays active and keeps its captured values, such "
-        "as a player who already left.",
-        fix="Keep the connection and disconnect it when its owner goes away, or connect once outside "
-        "the handler and loop over the current owners.",
+        description="An event that fires many times connects to a game service each time and forgets "
+        "the connection.",
+        explanation="Each time this runs, one more listener is added. It keeps running after the player"
+        " has left or the screen has closed, so a server that runs for a long time gets "
+        "slower.",
+        fix="Keep the connection and disconnect it when the player leaves or the screen closes."
+        " Or connect once and loop over the players inside.",
         before="players.PlayerAdded:Connect(function(player)\n    run.Heartbeat:Connect(function()\n"
         "        update(player)\n    end)\nend)",
-        after="players.PlayerAdded:Connect(function(player)\n"
+        after="local listeners = {}\nplayers.PlayerAdded:Connect(function(player)\n"
         "    listeners[player] = run.Heartbeat:Connect(function()\n        update(player)\n    end)\nend)\n"
         "players.PlayerRemoving:Connect(function(player)\n    listeners[player]:Disconnect()\n"
         "    listeners[player] = nil\nend)",
-        limitation="A guard can make the handler connect only once. Handlers reached through other "
-        "modules are not followed.",
+        limitation="It does no harm if this code really runs only once. Code in other scripts is not "
+        "followed.",
     ),
     "RA306": _rule(
-        "Server waits for a client reply",
+        "The server waits for a player's answer",
         "Roblox",
         "warning",
         "high",
         "medium",
-        description="The script calls RemoteFunction:InvokeClient.",
-        explanation="If the client never returns, this server thread waits forever. If the client "
-        "errors or leaves, the call errors on the server.",
-        fix="Send a RemoteEvent and let the client answer with its own RemoteEvent. Track a "
-        "deadline on the server and validate the answer.",
+        description="The server calls InvokeClient.",
+        explanation="A player's game may never answer. Then this server code waits forever. If the "
+        "player leaves or their script fails, the server gets an error.",
+        fix="Send a RemoteEvent, and let the client answer with another RemoteEvent. Stop "
+        "waiting after a while and check the answer.",
         before="local choice = askChoice:InvokeClient(player)",
         after="askChoice:FireClient(player)\n-- The reply arrives through a server-side event handler.",
         limitation="A custom object could have a method with the same name.",
     ),
     "RA307": _rule(
-        "Data store request without error handling",
+        "A data store error can stop this script",
         "Data",
         "warning",
         "medium",
         "small",
-        description="A data store request runs outside pcall.",
-        explanation="Data store requests are network calls that can fail. An uncaught error stops this "
-        "thread, which can skip loading or saving a player's data.",
-        fix="Wrap the request in pcall, check the result and decide what happens on failure. Never "
-        "save default data after a failed load.",
+        description="A data store request runs without pcall.",
+        explanation="Data stores fail now and then. Without pcall, the error stops this code, so "
+        "loading or saving can be skipped for a player.",
+        fix="Wrap the request in pcall and decide what happens when it fails. After a failed "
+        "load, never save starting values over the real data.",
         before='local store = game:GetService("DataStoreService"):GetDataStore("Coins")\n'
-        "local coins = store:GetAsync(key)",
+        "local coins = store:GetAsync(player.UserId)",
         after='local store = game:GetService("DataStoreService"):GetDataStore("Coins")\n'
-        "local ok, coins = pcall(function()\n    return store:GetAsync(key)\nend)\n"
-        'if not ok then\n    warn("Load failed", coins)\nend',
+        "local ok, coins = pcall(function()\n    return store:GetAsync(player.UserId)\nend)\n"
+        'if not ok then\n    player:Kick("Your data could not be loaded. Please rejoin.")\n    return\nend',
         limitation="Only stores created in the same file are recognized. Functions that directly return "
         "the request are skipped. Callers in other files may already handle the error.",
     ),
     "RA308": _rule(
-        "ProcessReceipt assigned in several scripts",
+        "Purchases can get lost",
         "Data",
         "error",
         "medium",
         "medium",
-        description="More than one file assigns MarketplaceService.ProcessReceipt.",
-        explanation="The callback holds one function. A later assignment replaces an earlier one, so "
-        "some purchases may never be granted.",
-        fix="Keep one receipt handler on the server and dispatch by ProductId inside it.",
+        description="More than one script sets ProcessReceipt.",
+        explanation="Roblox keeps only one ProcessReceipt function. The last script wins, so players "
+        "may pay for products that the other script should have given.",
+        fix="Handle all purchases in one server script, and choose what to give by ProductId.",
         before="-- Coins.server.luau and Pets.server.luau\nmarketplace.ProcessReceipt = grant",
         after="-- Purchases.server.luau only\nmarketplace.ProcessReceipt = function(receipt)\n"
         "    return handlers[receipt.ProductId](receipt)\nend",
@@ -111,86 +112,88 @@ RULES = {
         "matching Rojo project to scan one place.",
     ),
     "RA309": _rule(
-        "Deprecated Roblox API",
+        "Old Roblox feature",
         "Roblox",
         "info",
         "high",
         "medium",
-        description="The script uses a class or method that Roblox marks as deprecated.",
-        explanation="Deprecated APIs keep working for now but receive no improvements.",
-        fix="Use mover constraints such as LinearVelocity, AlignOrientation and AlignPosition, or "
-        "Workspace:Raycast and Workspace:GetPartBoundsInBox. Test, because behavior differs.",
-        before='local mover = Instance.new("BodyVelocity")',
-        after='local mover = Instance.new("LinearVelocity")',
-        limitation="A short, verified list is checked, not the whole engine API.",
+        description="The script uses something that Roblox marks as deprecated.",
+        explanation="It still works, but Roblox no longer improves it and advises using the newer version.",
+        fix="For FindPartOnRay use workspace:Raycast. For FindPartsInRegion3 use "
+        "workspace:GetPartBoundsInBox. For Body movers use constraints such as "
+        "LinearVelocity and AlignOrientation. They work a little differently, so test the "
+        "result.",
+        before="local part, position = workspace:FindPartOnRay(ray)",
+        after="local result = workspace:Raycast(origin, direction)\nif result then\n    print(result.Instance, result.Position)\nend",
+        limitation="Only a short, checked list is included. Studio reports many more.",
     ),
     "RA402": _rule(
-        "Client code reads a server-only container",
+        "Players cannot see this server folder",
         "Structure",
         "error",
         "high",
         "small",
         description="A client script looks inside ServerStorage or ServerScriptService.",
-        explanation="Contents of these services never reach clients. A direct access errors and "
-        "WaitForChild waits for something that will not arrive.",
-        fix="Move shared content to ReplicatedStorage, or ask the server through a remote.",
+        explanation="Players never receive what is inside these folders. The script gets an error, or "
+        "WaitForChild waits forever.",
+        fix="Move what players need to ReplicatedStorage, or ask the server for it with a remote.",
         before='-- Menu.client.luau\nlocal storage = game:GetService("ServerStorage")\n'
         "local items = require(storage.Items)",
         after='-- Menu.client.luau\nlocal storage = game:GetService("ReplicatedStorage")\n'
         "local items = require(storage.Items)",
-        limitation="Client scripts are recognized by the .client suffix or their place in the tree. "
-        "Files that check IsServer or IsStudio are skipped.",
+        limitation="RoAudit decides by the type of script or its place in the game. Scripts that check"
+        " IsServer or IsStudio are skipped.",
     ),
     "RA403": _rule(
-        "Duplicated function body",
+        "The same function exists twice",
         "Quality",
         "info",
         "high",
         "medium",
-        description="A function body is token-for-token identical to an earlier one.",
-        explanation="A fix applied to one copy is easily forgotten in the others.",
-        fix="Move the shared code into one module and require it where needed.",
+        description="Two functions contain exactly the same code.",
+        explanation="If you fix a bug in one copy, it is easy to forget the other.",
+        fix="Put the function in one ModuleScript and use it from both places.",
         before="-- The same long function in Shop.luau and Trade.luau",
         after="-- Shop.luau and Trade.luau both require Prices.luau",
-        limitation="Only exact copies of at least 10 lines and 80 tokens are found. Identical text can "
-        "still refer to different variables outside the function.",
+        limitation="Only exact copies of at least 10 lines are found. Copies inside separate models "
+        "can be fine.",
     ),
     "RA404": _rule(
-        "Script copied into many places",
+        "The same script is copied into many objects",
         "Structure",
         "info",
         "high",
         "medium",
-        description="The place file contains the same script several times.",
-        explanation="Every copy runs separately and must be fixed separately. Forgotten copies are a "
-        "common source of bugs that seem to come back.",
+        description="The game contains the same script several times.",
+        explanation="Every copy runs by itself, and every copy must be fixed separately. A forgotten "
+        "copy is a common reason that a bug seems to come back.",
         fix="Keep one script. Give the objects a tag and let that script handle every tagged object "
         "through CollectionService.",
         before="-- The same Script inside every coin\nscript.Parent.Touched:Connect(collect)",
         after='-- One Script\nlocal coins = game:GetService("CollectionService")\n'
         'for _, coin in coins:GetTagged("Coin") do\n    watch(coin)\nend\n'
         'coins:GetInstanceAddedSignal("Coin"):Connect(watch)',
-        limitation="Only identical text in place and model files is compared. Copies that ship inside "
-        "independent models can be intentional.",
+        limitation="Only exact copies are counted. Scripts inside separate models can be copied on "
+        "purpose.",
     ),
     "RA501": _rule(
-        "Unchecked value from a client",
+        "A cheater can choose this value",
         "Security",
         "warning",
         "medium",
         "small",
-        description="A server remote handler acts on a client argument that it never checks.",
-        explanation="A client can send any value of any type. Acting on it directly can let one player "
-        "destroy objects or set their own currency.",
-        fix="Check the type, range and ownership on the server before using the value. For amounts, "
-        "also reject NaN, or look the amount up on the server instead.",
+        description="The server uses a value from a remote without checking it.",
+        explanation="Exploiters can call this remote with any value they like. Here that value is used "
+        "directly, for example to change coins, deal damage or destroy an object.",
+        fix="Let the server decide. Look up prices and amounts on the server, check that the "
+        "player owns the item, and check the type and size of every number.",
         before="buy.OnServerEvent:Connect(function(player, amount)\n"
         "    player.leaderstats.Coins.Value += amount\nend)",
-        after="buy.OnServerEvent:Connect(function(player, itemId)\n    local price = prices[itemId]\n"
-        "    if price then\n        purchase(player, itemId, price)\n    end\nend)",
-        limitation="Only writes and destructive calls inside the handler are checked. A comparison, "
-        "lookup or function call that receives the value counts as a check. Handlers that test a "
-        "permission are skipped.",
+        after="buy.OnServerEvent:Connect(function(player, itemId)\n    local price = prices[itemId] -- a table on the server\n"
+        "    if price and player.leaderstats.Coins.Value >= price then\n"
+        "        player.leaderstats.Coins.Value -= price\n        giveItem(player, itemId)\n    end\nend)",
+        limitation="Any comparison or function that receives the value counts as a check, even a weak "
+        "one. Remotes that check for an admin or owner are skipped.",
     ),
 }
 
@@ -236,6 +239,9 @@ _SENSITIVE = {
     "Parent",
 }  # fmt: skip
 _PERMISSION = re.compile(r"admin|owner|moderator|staff|permission|allowed|authori|rank|creatorid", re.I)
+_CONVERSIONS = {
+    "math.floor", "math.ceil", "math.round", "math.abs", "Vector3.new", "CFrame.new",
+}  # fmt: skip
 _COMPARISONS = {"==", "~=", "<", ">", "<=", ">=", "and", "or"}
 _PASS_THROUGH = {"Name", "Parent", "ClassName"}
 MIN_LINES, MIN_TOKENS = 10, 80
@@ -412,7 +418,7 @@ def _uses(local: n.Local, params: set[n.Local]) -> list[tuple[str, n.Node]]:
         current = pending.pop()
         for read in current.reads:
             node = read
-            while isinstance(node.parent, (n.Paren, n.Member)):
+            while _passes_on(node):
                 node = node.parent
             stat = node.parent
             names = stat.locals if isinstance(stat, n.LocalStat) else []
@@ -440,6 +446,10 @@ def _use(read: n.Node, params: set[n.Local]) -> str:
             calculated = True
         elif isinstance(parent, n.Unary) and parent.op == "-":
             calculated = True
+        elif isinstance(parent, n.Call) and _converts(parent) and node in parent.args:
+            calculated = True
+        elif isinstance(parent, n.Binary) and parent.op == "or" and node is parent.left:
+            pass  # A default value.
         elif not isinstance(parent, n.Paren):
             break
         node, parent = parent, parent.parent
@@ -451,10 +461,15 @@ def _use(read: n.Node, params: set[n.Local]) -> str:
             return "sink"
         return "check"
     if isinstance(parent, n.Call) and isinstance(parent.func, n.Name):
+        if parent.func.binding is None and parent.func.name in {"loadstring", "require"}:
+            return "sink"
         return "other" if parent.func.name in {"print", "warn"} else "check"
     if isinstance(parent, n.CompoundAssign):
         return "sink" if isinstance(parent.target, (n.Member, n.Index)) else "other"
     if isinstance(parent, n.Assign):
+        if len(parent.targets) == 1 and isinstance(parent.targets[0], n.Name):
+            own = parent.targets[0].binding
+            return "other" if own is not None and own in params else "check"
         target = parent.targets[min(parent.values.index(node), len(parent.targets) - 1)]
         if isinstance(target, n.Member):
             return "sink" if calculated or target.name in _SENSITIVE else "other"
@@ -486,17 +501,57 @@ def _authorized(handler: n.Function) -> bool:
     return False
 
 
-def _unchecked_arguments(chunk: ParsedChunk, functions: Functions) -> Iterator[n.Node]:
+def _converts(call: n.Node) -> bool:
+    """Functions that change the form of a value but accept anything a cheater sends."""
+    func = n.strip_parens(call.func)
+    if isinstance(func, n.Name):
+        return func.name in {"tonumber", "tostring"}
+    return (
+        isinstance(func, n.Member)
+        and isinstance(func.object, n.Name)
+        and f"{func.object.name}.{func.name}" in _CONVERSIONS
+    )
+
+
+def _passes_on(node: n.Node) -> bool:
+    """True when the parent expression still holds whatever the client sent."""
+    parent = node.parent
+    if isinstance(parent, n.Call):
+        return _converts(parent) and node in parent.args
+    if isinstance(parent, n.Binary):
+        return parent.op == "or" and node is parent.left  # A default value.
+    return isinstance(parent, (n.Paren, n.Member))
+
+
+def _only_converted(param: n.Local) -> bool:
+    """True for ``value = tonumber(value) or 0``, which is not a check."""
+    for write in param.writes:
+        stat = write.parent
+        if not isinstance(stat, n.Assign) or len(stat.targets) != 1 or len(stat.values) != 1:
+            return False
+        for part in stat.values[0].walk():
+            if isinstance(part, n.Call):
+                if not _converts(part):
+                    return False
+            elif isinstance(part, n.Binary):
+                if part.op in {"==", "~=", "<", ">", "<=", ">="}:
+                    return False
+            elif not isinstance(part, (n.Name, n.Number, n.Constant, n.Member, n.Paren, n.Unary)):
+                return False
+    return True
+
+
+def _unchecked_arguments(chunk: ParsedChunk, functions: Functions) -> Iterator[tuple[n.Node, int]]:
     for handler in dict.fromkeys(_remote_handlers(chunk, functions)):
         if handler is None or _authorized(handler):
             continue
         params = set(handler.params[1:])
         for param in handler.params[1:]:
-            if not param.constant:
+            if not param.constant and not _only_converted(param):
                 continue
             uses = _uses(param, params)
             if all(kind != "check" for kind, _ in uses):
-                yield from (read for kind, read in uses if kind == "sink")
+                yield from ((read, handler.line) for kind, read in uses if kind == "sink")
 
 
 def receipts(chunk: ParsedChunk, changed: set[str]) -> list[n.Node]:
@@ -528,6 +583,29 @@ def bodies(chunk: ParsedChunk) -> Iterator[tuple[n.Function, str]]:
             yield func, hashlib.sha256(f"{names}\n{text}".encode("utf-8", "replace")).hexdigest()
 
 
+def _configured_later(call: n.Node) -> bool:
+    """The parent argument only costs something when properties follow. UI modifiers are cheap."""
+    kind = resolve(call.args[0])
+    if isinstance(kind, n.String) and kind.value.startswith("UI"):
+        return False
+    node = call
+    while isinstance(node.parent, n.Paren):
+        node = node.parent
+    if isinstance(node.parent, n.Member):
+        return isinstance(node.parent.parent, n.Assign)
+    if not isinstance(node.parent, n.LocalStat):
+        return False
+    for local in node.parent.locals:
+        if local.init is call:
+            return any(
+                isinstance(read.parent, n.Member)
+                and isinstance(read.parent.parent, n.Assign)
+                and read.parent in read.parent.parent.targets
+                for read in local.reads
+            )
+    return False
+
+
 def _server_access(chunk: ParsedChunk, changed: set[str]) -> Iterator[tuple[str, n.Node, str]]:
     for node in chunk.all(n.Member, n.MethodCall, n.Name):
         if node.name in {"IsServer", "IsStudio"}:
@@ -545,13 +623,16 @@ def _server_access(chunk: ParsedChunk, changed: set[str]) -> Iterator[tuple[str,
 
 def analyze(
     chunk: ParsedChunk, changed: set[str], client: bool = False
-) -> Iterator[tuple[str, n.Node, str | None]]:
-    """Emit (rule ID, source node, catalogued API name or None)."""
+) -> Iterator[tuple[str, n.Node, str | int | None]]:
+    """Emit (rule ID, source node, catalogued name, handler line or None)."""
     functions, guards = Functions(chunk), Guards(changed)
     for node in _service_listeners(chunk, changed, functions, guards):
         yield "RA202", node, None
-    for node in _unchecked_arguments(chunk, functions):
-        yield "RA501", node, None
+    for node, line in _unchecked_arguments(chunk, functions):
+        yield "RA501", node, line
+    yield from hidden_code(chunk, changed)
+    for node in unsafe_loads(chunk, changed, functions):
+        yield "RA310", node, None
     if client:
         yield from _server_access(chunk, changed)
     fields = _store_fields(chunk, changed)
@@ -574,7 +655,8 @@ def analyze(
         if len(call.args) == 2 and not (
             isinstance(call.args[1], n.Constant) and call.args[1].value == "nil"
         ):
-            yield "RA104", call, None
+            if _configured_later(call):
+                yield "RA104", call, None
         kind = resolve(call.args[0])
         if isinstance(kind, n.String) and kind.value in _OLD_CLASSES:
             yield "RA309", call, kind.value

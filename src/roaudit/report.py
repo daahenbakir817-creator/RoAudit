@@ -33,7 +33,7 @@ def _public_data(report: dict) -> dict:
             if field in original:
                 row[field] = original[field]
     for row, original in zip(result["findings"], report["findings"], strict=True):
-        for field in ("target", "target_line", "score", "subject"):
+        for field in ("target", "target_line", "score", "subject", "scope"):
             if field in original:
                 row[field] = original[field]
     result["edges"] = [
@@ -49,14 +49,16 @@ def _public_data(report: dict) -> dict:
     return result
 
 
-def render_html(report: dict) -> str:
+def render_html(report: dict, excerpts: dict | None = None, embedded: bool = False) -> str:
     """Build an offline report with a content hash for the exact embedded script."""
     script = _asset("report.js")
     digest = hashlib.sha256(script.encode("utf-8")).digest()
-    payload = json.dumps(_public_data(report), ensure_ascii=True, separators=(",", ":"))
+    data = {**_public_data(report), "excerpts": excerpts or {}}
+    payload = json.dumps(data, ensure_ascii=True, separators=(",", ":"))
     payload = payload.replace("&", r"\u0026").replace("<", r"\u003c").replace(">", r"\u003e")
     return (
         _asset("report.html")
+        .replace("{{embedded}}", " data-embedded" if embedded else "")
         .replace("{{hash}}", base64.b64encode(digest).decode("ascii"))
         .replace("{{logo}}", _asset("logo.svg"))
         .replace("{{css}}", _asset("report.css"))
