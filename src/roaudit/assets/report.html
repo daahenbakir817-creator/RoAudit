@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{hash}}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project report · RoAudit</title>
+  <style>{{css}}</style>
+</head>
+<body>
+  <a class="skip" href="#results">Skip to results</a>
+  <header>
+    <div class="wrap top">
+      <div class="brand">{{logo}}RoAudit</div>
+      <h1>Project report</h1>
+      <span class="space"></span>
+      <span class="local"><i data-icon="lock"></i> Offline analysis</span>
+      <button id="theme" class="button" aria-label="Switch to light theme"><i data-icon="sun"></i> Light</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <noscript>Enable JavaScript locally to view this interactive report, or use the Markdown export.</noscript>
+    <details id="errors" hidden>
+      <summary id="errorTitle"></summary>
+      <ol id="errorList"></ol>
+    </details>
+    <section class="overview" aria-label="Current scan">
+      <div class="distribution">
+        <div class="ring"><div><strong id="total"></strong><span>Findings</span></div></div>
+        <div id="severities"></div>
+      </div>
+      <div class="coverage">
+        <h2>Scan coverage</h2>
+        <div class="tally"><strong id="parsed"></strong> <span id="fileCount"></span></div>
+        <div class="track"><span id="coverageBar"></span></div>
+        <div id="size"></div>
+      </div>
+      <div class="hotspots">
+        <h2>Most affected files</h2>
+        <div id="most"></div>
+      </div>
+    </section>
+    <div id="delta" hidden></div>
+    <section id="results" tabindex="-1" aria-label="Review results">
+      <nav aria-label="Views" id="views"></nav>
+      <div class="toolbar">
+        <label id="query"><i data-icon="search"></i><input id="search" type="search" aria-label="Search results" autocomplete="off"></label>
+        <select id="severity" aria-label="Severity">
+          <option value="">All severities</option>
+          <option value="error">Error</option>
+          <option value="warning">Warning</option>
+          <option value="info">Info</option>
+        </select>
+        <select id="confidence" aria-label="Confidence">
+          <option value="">All confidence</option>
+          <option value="high">High confidence</option>
+          <option value="medium">Medium confidence</option>
+          <option value="low">Low confidence</option>
+        </select>
+        <select id="change" aria-label="Change since baseline">
+          <option value="">All current</option>
+          <option value="new">New</option>
+          <option value="unchanged">Unchanged</option>
+          <option value="resolved">Resolved</option>
+        </select>
+        <select id="order" aria-label="File order" hidden>
+          <option value="issues">Most findings</option>
+          <option value="peak">Highest complexity</option>
+          <option value="lines">Most lines</option>
+          <option value="path">File path</option>
+        </select>
+        <button id="quick" class="button" aria-pressed="false" title="High confidence, small effort"><i data-icon="bolt"></i> Quick wins</button>
+      </div>
+      <div id="complexity" hidden></div>
+      <div class="meta"><span id="summary" role="status"></span><button id="reset" hidden>Clear filters</button></div>
+      <div id="list"></div>
+      <div id="pagination"></div>
+    </section>
+    <footer>
+      <span id="version"></span>
+      <span>Static review only. Use profiling to measure runtime impact.</span>
+      <details>
+        <summary>How to read this report</summary>
+        <p>Findings count reported rule matches after exclusions and suppressions. The overview always covers the current scan. A quick win is a high-confidence match with a small suggested change. Check the context before editing.</p>
+        <p>Severity describes potential impact. Confidence describes the strength of the static signal. Even a high-confidence match can be intentional. Click a finding for its reasoning and illustrative code.</p>
+        <p>Coverage counts parsed scripts against discovered scripts. Most affected files are ranked by current finding count. For comparisons, new and resolved refer to differences from the selected baseline. Scope and configuration changes can also cause differences.</p>
+        <p id="config"></p>
+      </details>
+    </footer>
+  </main>
+  <script type="application/json" id="data">{{payload}}</script>
+  <script>{{script}}</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roaudit"
+version = "0.1.0rc1"
+description = "Offline Luau and Roblox project review with baseline comparisons and interactive reports"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+keywords = ["roblox", "luau", "rojo", "static-analysis"]
+
+[project.scripts]
+roaudit = "roaudit.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+roaudit = ["assets/*"]
+
+[tool.ruff]
+line-length = 108
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

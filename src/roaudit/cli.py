@@ -1,0 +1,119 @@
+"""RoAudit command line. Only explicit report destinations can be written."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+from . import __version__
+from .engine import CATALOG, LEVELS, linked, scan
+from .exports import render, summary
+
+EXTENSIONS = {"html": (".html", ".htm"), "json": (".json",), "markdown": (".md",),
+              "sarif": (".sarif", ".sarif.json"), "text": (".txt",)}
+
+
+def parser():
+    cli = argparse.ArgumentParser(prog="roaudit", description="Offline project review for Roblox and Luau.")
+    cli.add_argument("-V", "--version", action="version", version=f"RoAudit {__version__}")
+    commands = cli.add_subparsers(dest="command", required=True)
+    rules = commands.add_parser("rules", help="list checks or explain a single rule")
+    rules.add_argument("id", nargs="?", choices=sorted(CATALOG))
+    check = commands.add_parser("scan", help="inspect a directory or a single source file")
+    check.add_argument("path", nargs="?", default=".", type=Path)
+    check.add_argument("--config", type=Path, help="explicit TOML settings file")
+    check.add_argument("--project", type=Path, help="Rojo project file in the scan root for module mapping")
+    check.add_argument("--baseline", type=Path, help="compare against a previous complete JSON report")
+    check.add_argument("--new-only", action="store_true", help="limit text, Markdown and SARIF to new findings")
+    check.add_argument("--fail-on", choices=(*LEVELS, "never"), default="never",
+                       help="exit 1 at or above this severity (new findings only with --baseline)")
+    check.add_argument("--format", choices=EXTENSIONS, default="text", help="standard output format")
+    for fmt in EXTENSIONS:
+        check.add_argument("--" + fmt, type=Path, metavar="FILE", help=f"save {fmt} alongside other reports")
+    check.add_argument("--force", action="store_true", help="replace existing report files at explicit destinations")
+    check.add_argument("--quiet", action="store_true", help="only print problems to stderr")
+    return cli
+
+
+def destinations(args):
+    targets = {}
+    reserved = {p.resolve() for p in (args.baseline, args.config, args.project) if p}
+    for fmt, extensions in EXTENSIONS.items():
+        path = getattr(args, fmt)
+        if path is None:
+            continue
+        if not path.name.lower().endswith(extensions) or path.name.lower().endswith(".project.json"):
+            raise ValueError(f"use {extensions[0]} for {fmt} output and avoid project files")
+        if not path.parent.is_dir() or path.is_symlink() or path.resolve() in reserved:
+            raise ValueError("use distinct outputs in existing folders, separate from inputs")
+        if path.exists() and (not args.force or not path.is_file() or linked(path)):
+            raise ValueError(f"{fmt} destination exists or is unsafe (use --force only for replaceable reports)")
+        targets[fmt] = path
+        reserved.add(path.resolve())
+    return targets
+
+
+def write_report(path, text, force):
+    """Publish a complete file. Never truncate a destination in place."""
+    fd, temp = tempfile.mkstemp(dir=path.parent, prefix=".roaudit-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as out:
+            out.write(text)
+        if force:
+            os.replace(temp, path)
+        elif os.name == "nt":
+            os.rename(temp, path)
+        else:
+            os.link(temp, path)
+    finally:
+        Path(temp).unlink(missing_ok=True)
+
+
+def explain(code):
+    if not code:
+        for key, rule in CATALOG.items():
+            print(f"{key}  {rule['severity']:7} {rule['confidence']:6}  {rule['name']}")
+        return
+    rule = CATALOG[code]
+    print(f"{code}  {rule['name']}  ({rule['severity']}, {rule['confidence']} confidence)")
+    for field in ("description", "explanation", "fix", "limitation"):
+        print(rule[field])
+    print(f"\nBefore\n{rule['before']}\n\nExample revision\n{rule['after']}")
+
+
+def main(argv=None):
+    cli = parser()
+    args = cli.parse_args(argv)
+    if args.command == "rules":
+        explain(args.id)
+        return 0
+    if args.new_only and not args.baseline:
+        cli.error("--new-only needs --baseline")
+    try:
+        outputs = destinations(args)
+        result = scan(args.path, config=args.config, project=args.project, baseline=args.baseline)
+        for fmt, dest in outputs.items():
+            write_report(dest, render(result, fmt, args.new_only), args.force)
+        if not args.quiet:
+            if outputs and args.format == "text":
+                print(summary(result))
+            else:
+                print(render(result, args.format, args.new_only), end="")
+        if result["errors"]:
+            for error in result["errors"]:
+                print(f"{error['path']!r}:{error['line']}:{error['column']} {error['message']}", file=sys.stderr)
+            return 2
+        if args.fail_on != "never":
+            for entry in result["findings"]:
+                if entry["status"] != "unchanged" and LEVELS[result["rules"][entry["rule"]]["severity"]] >= LEVELS[args.fail_on]:
+                    return 1
+        return 0
+    except (OSError, UnicodeError, RecursionError):
+        print("roaudit: check file permissions, paths, encoding and nesting depth", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"roaudit: {exc}", file=sys.stderr)
+        return 2
