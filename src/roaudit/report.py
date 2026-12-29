@@ -28,7 +28,7 @@ def _public_data(report: dict) -> dict:
     ):
         result[group] = [_project(row, keys) for row in report[group]]
     for row, original in zip(result["findings"], report["findings"], strict=True):
-        for field in ("target", "score"):
+        for field in ("target", "target_line", "score", "subject"):
             if field in original:
                 row[field] = original[field]
     result["edges"] = [

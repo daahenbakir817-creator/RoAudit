@@ -37,7 +37,10 @@ def detail(entry, data, markdown=False):
     if "score" in entry:
         return f" (score {entry['score']}, limit {data['max_complexity']})"
     if "target" in entry:
-        return " → " + display_path(entry["target"], markdown)
+        line = f":{entry['target_line']}" if "target_line" in entry else ""
+        return " → " + display_path(entry["target"], markdown) + line
+    if "subject" in entry:
+        return f" ({entry['subject']})"
     return ""
 
 
@@ -60,7 +63,30 @@ def readable(data, markdown=False, only_new=False):
     return "\n".join(lines).rstrip() + "\n"
 
 
-def sarif(data, only_new):
+def github(data, only_new, prefix):
+    """GitHub Actions workflow commands, shown as annotations on the changed lines."""
+    levels = {"error": "error", "warning": "warning", "info": "notice"}
+
+    def clean(text, prop=False):
+        text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        return text.replace(":", "%3A").replace(",", "%2C") if prop else text
+
+    def line(level, entry, title, message):
+        place = f"file={clean(prefix + entry['path'], True)},line={entry['line']},col={entry['column']}"
+        return f"::{level} {place},title={clean(title, True)}::{clean(message)}"
+
+    lines = [line("error", e, "RoAudit could not read this file", e["message"]) for e in data["errors"]]
+    for entry in data["findings"]:
+        if only_new and entry["status"] != "new":
+            continue
+        rule = data["rules"][entry["rule"]]
+        message = rule["description"] + detail(entry, data) + " " + rule["fix"]
+        lines.append(line(levels[rule["severity"]], entry, f"{entry['rule']} {rule['name']}", message))
+    lines.append(summary(data))
+    return "\n".join(lines) + "\n"
+
+
+def sarif(data, only_new, prefix=""):
     catalog = data["rules"]
     levels = {"warning": "warning", "info": "note", "error": "error"}
 
@@ -68,7 +94,7 @@ def sarif(data, only_new):
         return [
             {
                 "physicalLocation": {
-                    "artifactLocation": {"uri": quote(f["path"])},
+                    "artifactLocation": {"uri": quote(prefix + f["path"])},
                     "region": {"startLine": f["line"], "startColumn": f["column"]},
                 }
             }
@@ -116,7 +142,8 @@ def sarif(data, only_new):
     }
 
 
-def render(data, fmt, only_new=False):
+def render(data, fmt, only_new=False, prefix=""):
+    """Render a report. The prefix leads from the repository root to the scan root."""
     if fmt in ("markdown", "text"):
         return readable(data, fmt == "markdown", only_new)
     if fmt == "html":
@@ -124,5 +151,7 @@ def render(data, fmt, only_new=False):
 
         return render_html(data)
     if fmt == "sarif":
-        data = sarif(data, only_new)
+        data = sarif(data, only_new, prefix)
+    if fmt == "github":
+        return github(data, only_new, prefix)
     return json.dumps(data, indent=2, ensure_ascii=True, sort_keys=True) + "\n"

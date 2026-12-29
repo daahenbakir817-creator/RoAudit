@@ -11,6 +11,29 @@
       ],
       "results": [
         {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "client/Manifest.client.luau"
+                },
+                "region": {
+                  "startColumn": 18,
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "A client script looks inside ServerStorage or ServerScriptService. (ServerStorage) Move shared content to ReplicatedStorage, or ask the server through a remote."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "6d4c6bf9c5a69199c036ac36a582a162422da1161597f81dce6a0e172d631f94"
+          },
+          "ruleId": "RA402"
+        },
+        {
           "level": "warning",
           "locations": [
             {
@@ -124,6 +147,121 @@
             "roaudit/v1": "621bd5801077cefc3791da7aedf1367505c8d6fc69e6890c03730d64414d6761"
           },
           "ruleId": "RA301"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server/Arrivals.server.luau"
+                },
+                "region": {
+                  "startColumn": 20,
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "A data store request runs outside pcall. Wrap the request in pcall, check the result and decide what happens on failure. Never save default data after a failed load."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "39a99105fcf673be7eb717ba94c76976dfe054061eb2ad5125f17fb97e55541e"
+          },
+          "ruleId": "RA307"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server/Arrivals.server.luau"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "A repeating event handler connects to a service event and discards the connection. Keep the connection and disconnect it when its owner goes away, or connect once outside the handler and loop over the current owners."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "34f4e670adee32a19db1e47a364fcc729c9e616ebcc8cc88c834edec26f30414"
+          },
+          "ruleId": "RA202"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server/Trade.server.luau"
+                },
+                "region": {
+                  "startColumn": 8,
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "The script calls RemoteFunction:InvokeClient. Send a RemoteEvent and let the client answer with its own RemoteEvent. Track a deadline on the server and validate the answer."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "af33f5b19bad39745b65ab7e446ee37f2a472162c76f7738004d899f897ac00a"
+          },
+          "ruleId": "RA306"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server/Trade.server.luau"
+                },
+                "region": {
+                  "startColumn": 43,
+                  "startLine": 7
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "A server remote handler acts on a client argument that it never checks. Check the type, range and ownership on the server before using the value. For amounts, also reject NaN, or look the amount up on the server instead."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "b98d8719e1596cd0bc766c53c6441af0a5169bc8896177677618faf76ea35559"
+          },
+          "ruleId": "RA501"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server/Trade.server.luau"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "A server remote handler acts on a client argument that it never checks. Check the type, range and ownership on the server before using the value. For amounts, also reject NaN, or look the amount up on the server instead."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "9edfcff45d81622df6c6a434a7768c3216564bb137e037993448f7488633aeb5"
+          },
+          "ruleId": "RA501"
         },
         {
           "level": "warning",
@@ -292,6 +430,21 @@
             },
             {
               "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "Instance.new receives a parent as its second argument."
+              },
+              "help": {
+                "text": "The instance enters the tree before its properties are set, so each later property change can trigger extra replication, layout or physics work. Roblox recommends setting Parent last. Create the instance without a parent, set its properties, then assign Parent."
+              },
+              "id": "RA104",
+              "shortDescription": {
+                "text": "Parent passed to Instance.new"
+              }
+            },
+            {
+              "defaultConfiguration": {
                 "level": "warning"
               },
               "fullDescription": {
@@ -303,6 +456,21 @@
               "id": "RA201",
               "shortDescription": {
                 "text": "Discarded connection in a frame callback"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "A repeating event handler connects to a service event and discards the connection."
+              },
+              "help": {
+                "text": "Services live as long as the server or client. Every time the outer event fires, one more listener stays active and keeps its captured values, such as a player who already left. Keep the connection and disconnect it when its owner goes away, or connect once outside the handler and loop over the current owners."
+              },
+              "id": "RA202",
+              "shortDescription": {
+                "text": "Service listener added by a repeating event"
               }
             },
             {
@@ -385,6 +553,66 @@
                 "level": "warning"
               },
               "fullDescription": {
+                "text": "The script calls RemoteFunction:InvokeClient."
+              },
+              "help": {
+                "text": "If the client never returns, this server thread waits forever. If the client errors or leaves, the call errors on the server. Send a RemoteEvent and let the client answer with its own RemoteEvent. Track a deadline on the server and validate the answer."
+              },
+              "id": "RA306",
+              "shortDescription": {
+                "text": "Server waits for a client reply"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "A data store request runs outside pcall."
+              },
+              "help": {
+                "text": "Data store requests are network calls that can fail. An uncaught error stops this thread, which can skip loading or saving a player's data. Wrap the request in pcall, check the result and decide what happens on failure. Never save default data after a failed load."
+              },
+              "id": "RA307",
+              "shortDescription": {
+                "text": "Data store request without error handling"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "More than one file assigns MarketplaceService.ProcessReceipt."
+              },
+              "help": {
+                "text": "The callback holds one function. A later assignment replaces an earlier one, so some purchases may never be granted. Keep one receipt handler on the server and dispatch by ProductId inside it."
+              },
+              "id": "RA308",
+              "shortDescription": {
+                "text": "ProcessReceipt assigned in several scripts"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "The script uses a class or method that Roblox marks as deprecated."
+              },
+              "help": {
+                "text": "Deprecated APIs keep working for now but receive no improvements. Use mover constraints such as LinearVelocity, AlignOrientation and AlignPosition, or Workspace:Raycast and Workspace:GetPartBoundsInBox. Test, because behavior differs."
+              },
+              "id": "RA309",
+              "shortDescription": {
+                "text": "Deprecated Roblox API"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
                 "text": "An initialization-time require participates in a static cycle."
               },
               "help": {
@@ -393,6 +621,51 @@
               "id": "RA401",
               "shortDescription": {
                 "text": "Circular module dependency"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "A client script looks inside ServerStorage or ServerScriptService."
+              },
+              "help": {
+                "text": "Contents of these services never reach clients. A direct access errors and WaitForChild waits for something that will not arrive. Move shared content to ReplicatedStorage, or ask the server through a remote."
+              },
+              "id": "RA402",
+              "shortDescription": {
+                "text": "Client code reads a server-only container"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "A function body is token-for-token identical to an earlier one."
+              },
+              "help": {
+                "text": "A fix applied to one copy is easily forgotten in the others. Move the shared code into one module and require it where needed."
+              },
+              "id": "RA403",
+              "shortDescription": {
+                "text": "Duplicated function body"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "A server remote handler acts on a client argument that it never checks."
+              },
+              "help": {
+                "text": "A client can send any value of any type. Acting on it directly can let one player destroy objects or set their own currency. Check the type, range and ownership on the server before using the value. For amounts, also reject NaN, or look the amount up on the server instead."
+              },
+              "id": "RA501",
+              "shortDescription": {
+                "text": "Unchecked value from a client"
               }
             }
           ],

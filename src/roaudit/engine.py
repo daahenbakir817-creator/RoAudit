@@ -11,11 +11,11 @@ from collections import Counter
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
-from . import __version__, graph, rules
+from . import __version__, graph, roblox, rules
 from .syntax import LuauSyntaxError, parse
 from .syntax import nodes as n
 
-CATALOG = {**rules.RULES, "RA401": graph.CYCLE}
+CATALOG = dict(sorted({**rules.RULES, **roblox.RULES, "RA401": graph.CYCLE}.items()))
 DEFAULT_EXCLUDES = {
     ".git",
     ".hg",
@@ -53,6 +53,16 @@ def settings(path=None):
     ):
         raise ValueError("invalid rule ID or severity in [rules]")
     return ignore, limit, packages, overrides
+
+
+def discover_inputs(root):
+    """Find the conventional settings and Rojo files in a scan root."""
+    config = root / "roaudit.toml"
+    project = root / "default.project.json"
+    if not project.is_file():
+        others = sorted(root.glob("*.project.json"))
+        project = others[0] if len(others) == 1 else None
+    return (config if config.is_file() else None), project
 
 
 def digest(*parts):
@@ -114,7 +124,7 @@ def suppressions(chunk, path, errors):
     return ignored
 
 
-def _scan_file(root, item, report, ignored, index, limit, emit):
+def _scan_file(root, item, report, ignored, index, limit, emit, shared):
     path = item["path"]
     try:
         with (root / path).open("rb") as stream:
@@ -151,6 +161,19 @@ def _scan_file(root, item, report, ignored, index, limit, emit):
             text[node.offset : min(node.end, node.offset + 256)],
             **detail,
         )
+    client = roblox.is_client(path, index.by_path.get(path))
+    for code, node, subject in roblox.analyze(chunk, changed, client):
+        detail = {"subject": subject} if subject else {}
+        anchor = text[node.offset : min(node.end, node.offset + 256)]
+        emit(code, path, node.line, node.column, anchor, **detail)
+    if not index.mapped or path in index.by_path:
+        shared["receipts"].extend(
+            (path, node.line, node.column) for node in roblox.receipts(chunk, changed)
+        )
+    digests = dict(roblox.bodies(chunk))
+    for func, key in digests.items():
+        outer = {digests[p] for p in func.ancestors() if p in digests}
+        shared["bodies"].append((key, path, func.line, func.column, outer))
     if "require" not in changed:
         for call in chunk.all(n.Call):
             fn = n.strip_parens(call.func)
@@ -171,7 +194,21 @@ def _scan_file(root, item, report, ignored, index, limit, emit):
                 report["unresolved"] += 1
 
 
-def scan(location, *, config=None, project=None, baseline=None):
+def _duplicates(entries, emit):
+    copies = Counter(key for key, *_ in entries)
+    first = {}
+    for key, path, line, column, outer in entries:
+        if copies[key] < 2 or any(copies[parent] > 1 for parent in outer):
+            continue
+        if key in first:
+            target, target_line = first[key]
+            emit("RA403", path, line, column, key, target=target, target_line=target_line)
+        else:
+            first[key] = path, line
+
+
+def scan(location, *, config=None, project=None, baseline=None, discover_files=False, notes=None):
+    """Scan a folder or file. With discover_files, use conventional inputs not passed explicitly."""
     location = Path(location)
     if not location.exists() or linked(location):
         raise ValueError("scan target must exist and cannot be a link or junction")
@@ -180,8 +217,21 @@ def scan(location, *, config=None, project=None, baseline=None):
     root = single.parent if single else location
     if single and single.suffix not in (".lua", ".luau"):
         raise ValueError("pass a folder or a .lua or .luau file")
-    ignore, limit, packages, overrides = settings(config)
+    notes = [] if notes is None else notes
+    found_config, found_project = discover_inputs(root) if discover_files else (None, None)
+    if config is None and found_config:
+        config = found_config
+        notes.append(f"Using settings from {config.name}")
+    ignore, limit, packages, overrides = settings(config or None)
     mapping = graph.mounts(project, root) if project else None
+    if project is None and found_project:
+        # An unsupported project was not asked for, so it must not block the scan.
+        try:
+            mapping = graph.mounts(found_project, root)
+            notes.append(f"Using Rojo project {found_project.name}")
+        except (ValueError, OSError) as exc:
+            reason = "invalid JSON" if isinstance(exc, json.JSONDecodeError) else exc
+            notes.append(f"Ignoring {found_project.name}: {reason}")
     catalog = {
         code: {**rule, "severity": overrides.get(code, rule["severity"])} for code, rule in CATALOG.items()
     }
@@ -210,6 +260,7 @@ def scan(location, *, config=None, project=None, baseline=None):
         report["errors"].append(problem(".", "No Lua or Luau sources found"))
     index = graph.Index(paths, mapping)
     ignored, occurrences = set(), Counter()
+    shared = {"receipts": [], "bodies": []}
 
     def emit(code, path, line, column, anchor, **detail):
         if code in disabled:
@@ -234,7 +285,11 @@ def scan(location, *, config=None, project=None, baseline=None):
     for path in paths:
         item = dict(path=path, lines=0, complexities=[], parsed=False)
         report["files"].append(item)
-        _scan_file(root, item, report, ignored, index, limit, emit)
+        _scan_file(root, item, report, ignored, index, limit, emit, shared)
+    if len({path for path, _, _ in shared["receipts"]}) > 1:
+        for path, line, column in shared["receipts"]:
+            emit("RA308", path, line, column, "ProcessReceipt")
+    _duplicates(shared["bodies"], emit)
     for edge in graph.cyclic_edges(report["edges"]):
         emit("RA401", edge["source"], edge["line"], edge["column"], edge["target"], target=edge["target"])
     report["findings"].sort(
@@ -311,11 +366,11 @@ def compare(report, baseline, ignored):
             or (path, code) in muted
             or (code == "RA302" and old.get("max_complexity") != report["max_complexity"])
             or (
-                code == "RA401"
+                (code == "RA401" or code in roblox.PROJECT_WIDE)
                 and (
                     report["errors"]
                     or old.get("project") != report["project"]
-                    or report["unresolved"]
+                    or (code == "RA401" and report["unresolved"])
                     or missing
                 )
             )

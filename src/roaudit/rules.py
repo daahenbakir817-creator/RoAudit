@@ -188,7 +188,8 @@ RULES = {
 
 _RENDER = {"RenderStepped", "PreRender"}
 _FRAME = _RENDER | {"Heartbeat", "Stepped", "PreAnimation", "PreSimulation", "PostSimulation"}
-_CONNECT = {"Connect", "ConnectParallel"}
+# Older projects still use the lowercase alias.
+_CONNECT = {"Connect", "ConnectParallel", "connect"}
 _LEGACY = {"wait", "spawn", "delay"}
 
 
@@ -201,6 +202,32 @@ def _scope(func: n.Function) -> Iterator[n.Node]:
             continue
         yield node
         stack.extend(node.children())
+
+
+def reach(func: n.Function) -> Iterator[n.Node]:
+    """Visit a function and the local helpers it calls unconditionally."""
+    seen, pending = {func}, [func]
+    while pending:
+        current = pending.pop()
+        for node in _scope(current):
+            yield node
+            if not isinstance(node, n.Call):
+                continue
+            helper = _resolve(node.func)
+            if isinstance(helper, n.Function) and helper not in seen and _always_runs(node, current):
+                seen.add(helper)
+                pending.append(helper)
+
+
+def _always_runs(node: n.Node, func: n.Function) -> bool:
+    for parent in node.ancestors():
+        if parent is func:
+            return True
+        if isinstance(parent, (n.If, n.IfExpr)) or (
+            isinstance(parent, n.Binary) and parent.op in {"and", "or"}
+        ):
+            return False
+    return False
 
 
 def complexity(func: n.Function) -> int:
@@ -325,8 +352,47 @@ def _duplicate_keys(table: n.Table, source: str) -> Iterator[n.TableItem]:
         seen.add(value)
 
 
+def _same_place(a: n.Node, b: n.Node) -> bool:
+    if isinstance(a, n.Name) and isinstance(b, n.Name):
+        return a.name == b.name and a.binding is b.binding
+    if isinstance(a, n.Member) and isinstance(b, n.Member):
+        return a.name == b.name and _same_place(a.object, b.object)
+    return False
+
+
+def _fills_cache(node: n.Node) -> bool:
+    """True inside ``if x == nil then ... x = ... end``, which runs once per cached value."""
+    child = node
+    for parent in node.ancestors():
+        if isinstance(parent, n.Function):
+            return False
+        if (
+            isinstance(parent, n.If)
+            and child in parent.blocks
+            and parent.blocks.index(child) < len(parent.conds)
+        ):
+            cond = n.strip_parens(parent.conds[parent.blocks.index(child)])
+            cached = None
+            if isinstance(cond, n.Unary) and cond.op == "not":
+                cached = n.strip_parens(cond.operand)
+            elif isinstance(cond, n.Binary) and cond.op == "==":
+                sides = [n.strip_parens(cond.left), n.strip_parens(cond.right)]
+                empty = [isinstance(side, n.Constant) and side.value == "nil" for side in sides]
+                if any(empty):
+                    cached = sides[empty.index(False)] if False in empty else None
+            if cached is not None and any(
+                isinstance(stat, n.Assign) and any(_same_place(cached, target) for target in stat.targets)
+                for stat in child.body
+            ):
+                return True
+        child = parent
+    return False
+
+
 def _frame_issues(func: n.Function, render: bool, changed: set[str]) -> Iterator[tuple[str, n.Node]]:
-    for call in _scope(func):
+    for call in reach(func):
+        if not isinstance(call, (n.MethodCall, n.Call)) or _fills_cache(call):
+            continue
         if isinstance(call, n.MethodCall):
             if call.name == "GetDescendants" and not call.args:
                 yield "RA101", call
@@ -370,8 +436,12 @@ def analyze(
     """Emit (rule ID, source node) pairs. Filtering belongs to the project layer."""
     if changed is None:
         changed = changed_globals(chunk)
+    reported = set()
     for func, render in _callbacks(chunk, changed).items():
-        yield from _frame_issues(func, render, changed)
+        for issue in _frame_issues(func, render, changed):
+            if issue not in reported:  # Callbacks can share a helper.
+                reported.add(issue)
+                yield issue
     if scores is None:
         scores = {func: complexity(func) for func in chunk.all(n.Function)}
     for func, score in scores.items():

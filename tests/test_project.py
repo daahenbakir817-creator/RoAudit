@@ -294,6 +294,6 @@ class Project(unittest.TestCase):
     def test_original_fixture(self):
         root = Path(__file__).resolve().parents[1] / "examples/Harbor"
         result = scan(root, project=root / "default.project.json")
-        self.assertEqual((len(result["files"]), len(result["findings"]), len(result["edges"])), (7, 10, 3))
+        self.assertEqual((len(result["files"]), len(result["findings"]), len(result["edges"])), (10, 16, 3))
         self.assertFalse(result["errors"])
         self.assertEqual(result["unresolved"], 0)

@@ -12,8 +12,9 @@ def pack(runtime, wheel, destination):
     if hashlib.sha256(runtime.read_bytes()).hexdigest() != SHA256:
         raise ValueError("Expected the official CPython 3.14.11 embedded x64 archive")
     with zipfile.ZipFile(destination, "x", compression=zipfile.ZIP_DEFLATED) as out:
+
         def add(name, data):
-            info = zipfile.ZipInfo(name, (2026,1,1,0,0,0))
+            info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
             info.create_system = 3
             info.external_attr = (0o100755 if name.endswith(".exe") else 0o100644) << 16
             out.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED)
@@ -28,7 +29,7 @@ def pack(runtime, wheel, destination):
         add("LICENSE", Path("LICENSE").read_bytes())
         add("START.txt", Path("docs/windows.txt").read_bytes())
         for path in sorted(Path("examples").rglob("*")):
-            if path.is_file() and path.suffix in {".lua",".luau",".json",".toml"}:
+            if path.is_file() and path.suffix in {".lua", ".luau", ".json", ".toml"}:
                 add(path.as_posix(), path.read_bytes())
 
 

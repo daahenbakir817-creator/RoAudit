@@ -12,7 +12,7 @@ from roaudit.exports import render
 def examples():
     source = Path("examples/Harbor")
     current = scan(source, project=source / "default.project.json")
-    assert not current["errors"] and len(current["findings"]) == 10
+    assert not current["errors"] and len(current["findings"]) == 16
     for fmt, ext in (("html", "html"), ("json", "json"), ("sarif", "sarif"), ("markdown", "md")):
         yield "report." + ext, render(current, fmt)
     with tempfile.TemporaryDirectory() as temp:
@@ -23,7 +23,9 @@ def examples():
         shutil.copytree(source, revised)
         board = revised / "client/Board.client.lua"
         board.write_text(board.read_text("utf-8").replace("wait(0.5)", "task.wait(0.5)"), "utf-8")
-        (revised / "server/Welcome.server.lua").write_text('delay(2, function() print("Welcome") end)\n', "utf-8")
+        (revised / "server/Welcome.server.lua").write_text(
+            'delay(2, function() print("Welcome") end)\n', "utf-8"
+        )
         result = scan(revised, project=revised / "default.project.json", baseline=before)
         assert not result["errors"] and len(result["resolved"]) == 1
         assert sum(f["status"] == "new" for f in result["findings"]) == 1

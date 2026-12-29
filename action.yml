@@ -1,0 +1,41 @@
+name: RoAudit for Luau
+description: Review Roblox and Luau code for lifecycle, networking, data store and structure problems.
+branding:
+  icon: search
+  color: green
+inputs:
+  path:
+    description: Folder to scan, relative to the workspace
+    default: "."
+  fail-on:
+    description: Fail at or above this severity (info, warning, error or never)
+    default: error
+  baseline:
+    description: Optional RoAudit JSON report. Only new findings are then shown and can fail the job
+    default: ""
+  project:
+    description: Optional Rojo project file in the scan folder. The default is default.project.json
+    default: ""
+  config:
+    description: Optional settings file. The default is roaudit.toml in the scan folder
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.13"
+    - shell: bash
+      env:
+        PYTHONPATH: ${{ github.action_path }}/src
+        SCAN_PATH: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        BASELINE: ${{ inputs.baseline }}
+        PROJECT: ${{ inputs.project }}
+        CONFIG: ${{ inputs.config }}
+      run: |
+        args=(--format github --fail-on "$FAIL_ON")
+        if [ -n "$BASELINE" ]; then args+=(--baseline "$BASELINE" --new-only); fi
+        if [ -n "$PROJECT" ]; then args+=(--project "$PROJECT"); fi
+        if [ -n "$CONFIG" ]; then args+=(--config "$CONFIG"); fi
+        python -m roaudit scan "${args[@]}" -- "$SCAN_PATH"

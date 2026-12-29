@@ -43,6 +43,21 @@
     },
     {
       "complexities": [],
+      "lines": 4,
+      "parsed": true,
+      "path": "client/Manifest.client.luau"
+    },
+    {
+      "complexities": [
+        1,
+        1
+      ],
+      "lines": 13,
+      "parsed": true,
+      "path": "server/Arrivals.server.luau"
+    },
+    {
+      "complexities": [],
       "lines": 5,
       "parsed": true,
       "path": "server/Queue.server.luau"
@@ -54,6 +69,14 @@
       "lines": 10,
       "parsed": true,
       "path": "server/Tide.server.luau"
+    },
+    {
+      "complexities": [
+        2
+      ],
+      "lines": 10,
+      "parsed": true,
+      "path": "server/Trade.server.luau"
     },
     {
       "complexities": [
@@ -77,6 +100,15 @@
     }
   ],
   "findings": [
+    {
+      "column": 18,
+      "fingerprint": "6d4c6bf9c5a69199c036ac36a582a162422da1161597f81dce6a0e172d631f94",
+      "line": 2,
+      "path": "client/Manifest.client.luau",
+      "rule": "RA402",
+      "status": "current",
+      "subject": "ServerStorage"
+    },
     {
       "column": 20,
       "fingerprint": "ee6f93e82f65d93c857e774e4bd9cef4dd90737263daf64d6ee454c74d5f3c5f",
@@ -115,6 +147,46 @@
       "line": 3,
       "path": "client/Board.client.lua",
       "rule": "RA301",
+      "status": "current"
+    },
+    {
+      "column": 20,
+      "fingerprint": "39a99105fcf673be7eb717ba94c76976dfe054061eb2ad5125f17fb97e55541e",
+      "line": 8,
+      "path": "server/Arrivals.server.luau",
+      "rule": "RA307",
+      "status": "current"
+    },
+    {
+      "column": 5,
+      "fingerprint": "34f4e670adee32a19db1e47a364fcc729c9e616ebcc8cc88c834edec26f30414",
+      "line": 10,
+      "path": "server/Arrivals.server.luau",
+      "rule": "RA202",
+      "status": "current"
+    },
+    {
+      "column": 8,
+      "fingerprint": "af33f5b19bad39745b65ab7e446ee37f2a472162c76f7738004d899f897ac00a",
+      "line": 6,
+      "path": "server/Trade.server.luau",
+      "rule": "RA306",
+      "status": "current"
+    },
+    {
+      "column": 43,
+      "fingerprint": "b98d8719e1596cd0bc766c53c6441af0a5169bc8896177677618faf76ea35559",
+      "line": 7,
+      "path": "server/Trade.server.luau",
+      "rule": "RA501",
+      "status": "current"
+    },
+    {
+      "column": 9,
+      "fingerprint": "9edfcff45d81622df6c6a434a7768c3216564bb137e037993448f7488633aeb5",
+      "line": 8,
+      "path": "server/Trade.server.luau",
+      "rule": "RA501",
       "status": "current"
     },
     {
@@ -203,6 +275,19 @@
       "name": "Front removal inside a loop",
       "severity": "info"
     },
+    "RA104": {
+      "after": "local part = Instance.new(\"Part\")\npart.Anchored = true\npart.Parent = workspace",
+      "before": "local part = Instance.new(\"Part\", workspace)\npart.Anchored = true",
+      "category": "Performance",
+      "confidence": "high",
+      "description": "Instance.new receives a parent as its second argument.",
+      "effort": "small",
+      "explanation": "The instance enters the tree before its properties are set, so each later property change can trigger extra replication, layout or physics work. Roblox recommends setting Parent last.",
+      "fix": "Create the instance without a parent, set its properties, then assign Parent.",
+      "limitation": "The cost is small for rarely created instances or when no property is set afterwards.",
+      "name": "Parent passed to Instance.new",
+      "severity": "info"
+    },
     "RA201": {
       "after": "local handle = button.Activated:Connect(selectItem)\nowner.Destroying:Once(function()\n    handle:Disconnect()\nend)",
       "before": "run.Heartbeat:Connect(function()\n    button.Activated:Connect(selectItem)\nend)",
@@ -214,6 +299,19 @@
       "fix": "For a persistent signal, connect once outside the frame loop. Keep the handle and disconnect it when the owner stops.",
       "limitation": "Custom signals and short-lived owners can clean up automatically. Verify the listener lifetime before changing it.",
       "name": "Discarded connection in a frame callback",
+      "severity": "warning"
+    },
+    "RA202": {
+      "after": "players.PlayerAdded:Connect(function(player)\n    local connection = run.Heartbeat:Connect(function()\n        update(player)\n    end)\n    player.Destroying:Once(function()\n        connection:Disconnect()\n    end)\nend)",
+      "before": "players.PlayerAdded:Connect(function(player)\n    run.Heartbeat:Connect(function()\n        update(player)\n    end)\nend)",
+      "category": "Resources",
+      "confidence": "medium",
+      "description": "A repeating event handler connects to a service event and discards the connection.",
+      "effort": "medium",
+      "explanation": "Services live as long as the server or client. Every time the outer event fires, one more listener stays active and keeps its captured values, such as a player who already left.",
+      "fix": "Keep the connection and disconnect it when its owner goes away, or connect once outside the handler and loop over the current owners.",
+      "limitation": "A guard can make the handler connect only once. Handlers reached through other modules are not followed.",
+      "name": "Service listener added by a repeating event",
       "severity": "warning"
     },
     "RA301": {
@@ -281,6 +379,58 @@
       "name": "Unchecked WaitForChild timeout",
       "severity": "warning"
     },
+    "RA306": {
+      "after": "askChoice:FireClient(player)\n-- The reply arrives through a server-side event handler.",
+      "before": "local choice = askChoice:InvokeClient(player)",
+      "category": "Roblox",
+      "confidence": "high",
+      "description": "The script calls RemoteFunction:InvokeClient.",
+      "effort": "medium",
+      "explanation": "If the client never returns, this server thread waits forever. If the client errors or leaves, the call errors on the server.",
+      "fix": "Send a RemoteEvent and let the client answer with its own RemoteEvent. Track a deadline on the server and validate the answer.",
+      "limitation": "A custom object could have a method with the same name.",
+      "name": "Server waits for a client reply",
+      "severity": "warning"
+    },
+    "RA307": {
+      "after": "local store = game:GetService(\"DataStoreService\"):GetDataStore(\"Coins\")\nlocal ok, coins = pcall(function()\n    return store:GetAsync(key)\nend)\nif not ok then\n    warn(\"Load failed\", coins)\nend",
+      "before": "local store = game:GetService(\"DataStoreService\"):GetDataStore(\"Coins\")\nlocal coins = store:GetAsync(key)",
+      "category": "Data",
+      "confidence": "medium",
+      "description": "A data store request runs outside pcall.",
+      "effort": "small",
+      "explanation": "Data store requests are network calls that can fail. An uncaught error stops this thread, which can skip loading or saving a player's data.",
+      "fix": "Wrap the request in pcall, check the result and decide what happens on failure. Never save default data after a failed load.",
+      "limitation": "Only stores created in the same file are recognized. Functions that directly return the request are skipped. Callers in other files may already handle the error.",
+      "name": "Data store request without error handling",
+      "severity": "warning"
+    },
+    "RA308": {
+      "after": "-- Purchases.server.luau only\nmarketplace.ProcessReceipt = function(receipt)\n    return handlers[receipt.ProductId](receipt)\nend",
+      "before": "-- Coins.server.luau and Pets.server.luau\nmarketplace.ProcessReceipt = grant",
+      "category": "Data",
+      "confidence": "medium",
+      "description": "More than one file assigns MarketplaceService.ProcessReceipt.",
+      "effort": "medium",
+      "explanation": "The callback holds one function. A later assignment replaces an earlier one, so some purchases may never be granted.",
+      "fix": "Keep one receipt handler on the server and dispatch by ProductId inside it.",
+      "limitation": "Files used by different places of one experience do not conflict. Pass the matching Rojo project to scan one place.",
+      "name": "ProcessReceipt assigned in several scripts",
+      "severity": "error"
+    },
+    "RA309": {
+      "after": "local mover = Instance.new(\"LinearVelocity\")",
+      "before": "local mover = Instance.new(\"BodyVelocity\")",
+      "category": "Roblox",
+      "confidence": "high",
+      "description": "The script uses a class or method that Roblox marks as deprecated.",
+      "effort": "medium",
+      "explanation": "Deprecated APIs keep working for now but receive no improvements.",
+      "fix": "Use mover constraints such as LinearVelocity, AlignOrientation and AlignPosition, or Workspace:Raycast and Workspace:GetPartBoundsInBox. Test, because behavior differs.",
+      "limitation": "A short, verified list is checked, not the whole engine API.",
+      "name": "Deprecated Roblox API",
+      "severity": "info"
+    },
     "RA401": {
       "after": "-- Inventory and Prices both import Catalog\n-- Catalog imports neither",
       "before": "-- Inventory imports Prices\n-- Prices imports Inventory",
@@ -292,6 +442,45 @@
       "fix": "Extract shared definitions into an independent module or inject a dependency after initialization.",
       "limitation": "Static paths approximate the instance tree. Conditional and deferred loads are excluded. Execution is not proven.",
       "name": "Circular module dependency",
+      "severity": "warning"
+    },
+    "RA402": {
+      "after": "-- Menu.client.luau\nlocal storage = game:GetService(\"ReplicatedStorage\")\nlocal items = require(storage.Items)",
+      "before": "-- Menu.client.luau\nlocal storage = game:GetService(\"ServerStorage\")\nlocal items = require(storage.Items)",
+      "category": "Structure",
+      "confidence": "high",
+      "description": "A client script looks inside ServerStorage or ServerScriptService.",
+      "effort": "small",
+      "explanation": "Contents of these services never reach clients. A direct access errors and WaitForChild waits for something that will not arrive.",
+      "fix": "Move shared content to ReplicatedStorage, or ask the server through a remote.",
+      "limitation": "Client scripts are recognized by the .client suffix or their place in the tree. Files that check IsServer or IsStudio are skipped.",
+      "name": "Client code reads a server-only container",
+      "severity": "error"
+    },
+    "RA403": {
+      "after": "-- Shop.luau and Trade.luau both require Prices.luau",
+      "before": "-- The same long function in Shop.luau and Trade.luau",
+      "category": "Quality",
+      "confidence": "high",
+      "description": "A function body is token-for-token identical to an earlier one.",
+      "effort": "medium",
+      "explanation": "A fix applied to one copy is easily forgotten in the others.",
+      "fix": "Move the shared code into one module and require it where needed.",
+      "limitation": "Only exact copies of at least 10 lines and 80 tokens are found. Identical text can still refer to different variables outside the function.",
+      "name": "Duplicated function body",
+      "severity": "info"
+    },
+    "RA501": {
+      "after": "buy.OnServerEvent:Connect(function(player, itemId)\n    local price = prices[itemId]\n    if price then\n        purchase(player, itemId, price)\n    end\nend)",
+      "before": "buy.OnServerEvent:Connect(function(player, amount)\n    player.leaderstats.Coins.Value += amount\nend)",
+      "category": "Security",
+      "confidence": "medium",
+      "description": "A server remote handler acts on a client argument that it never checks.",
+      "effort": "small",
+      "explanation": "A client can send any value of any type. Acting on it directly can let one player destroy objects or set their own currency.",
+      "fix": "Check the type, range and ownership on the server before using the value. For amounts, also reject NaN, or look the amount up on the server instead.",
+      "limitation": "Only direct writes and destructive calls inside the handler are checked. Any comparison, condition or function call that receives the value counts as a check.",
+      "name": "Unchecked value from a client",
       "severity": "warning"
     }
   },

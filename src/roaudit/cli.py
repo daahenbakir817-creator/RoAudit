@@ -30,8 +30,16 @@ def parser():
     rules.add_argument("id", nargs="?", choices=sorted(CATALOG))
     check = commands.add_parser("scan", help="inspect a directory or a single source file")
     check.add_argument("path", nargs="?", default=".", type=Path)
-    check.add_argument("--config", type=Path, help="explicit TOML settings file")
-    check.add_argument("--project", type=Path, help="Rojo project file in the scan root for module mapping")
+    check.add_argument(
+        "--config", type=Path, help="TOML settings file (default: roaudit.toml in the scan root)"
+    )
+    check.add_argument(
+        "--project",
+        type=Path,
+        help="Rojo project in the scan root (default: default.project.json, or the only *.project.json)",
+    )
+    check.add_argument("--no-config", action="store_true", help="do not look for roaudit.toml")
+    check.add_argument("--no-project", action="store_true", help="do not look for a Rojo project")
     check.add_argument("--baseline", type=Path, help="compare against a previous complete JSON report")
     check.add_argument(
         "--new-only", action="store_true", help="limit text, Markdown and SARIF to new findings"
@@ -42,7 +50,9 @@ def parser():
         default="never",
         help="exit 1 at or above this severity (new findings only with --baseline)",
     )
-    check.add_argument("--format", choices=EXTENSIONS, default="text", help="standard output format")
+    check.add_argument(
+        "--format", choices=(*EXTENSIONS, "github"), default="text", help="standard output format"
+    )
     for fmt in EXTENSIONS:
         check.add_argument(
             "--" + fmt, type=Path, metavar="FILE", help=f"save {fmt} alongside other reports"
@@ -80,6 +90,7 @@ def previous_report(path, fmt):
 def destinations(args):
     targets = {}
     reserved = {p.resolve() for p in (args.baseline, args.config, args.project) if p}
+    reserved |= {p.resolve() for p in (args.path / "roaudit.toml", args.path / "default.project.json")}
     for fmt, extensions in EXTENSIONS.items():
         path = getattr(args, fmt)
         if path is None:
@@ -115,6 +126,16 @@ def write_report(path, text, force):
         Path(temp).unlink(missing_ok=True)
 
 
+def root_prefix(path):
+    """Path from the working directory to the scan root, so CI can find the files."""
+    base = path.parent if path.is_file() else path
+    try:
+        relative = base.resolve().relative_to(Path.cwd().resolve()).as_posix()
+    except ValueError:
+        return ""
+    return "" if relative == "." else relative + "/"
+
+
 def explain(code):
     if not code:
         for key, rule in CATALOG.items():
@@ -140,16 +161,31 @@ def main(argv=None):
         return 0
     if args.new_only and not args.baseline:
         cli.error("--new-only needs --baseline")
+    if (args.no_config and args.config) or (args.no_project and args.project):
+        cli.error("a --no option cannot be combined with an explicit file")
     try:
         outputs = destinations(args)
-        result = scan(args.path, config=args.config, project=args.project, baseline=args.baseline)
+        notes = []
+        # False means "none", None means "look for one".
+        result = scan(
+            args.path,
+            config=False if args.no_config else args.config,
+            project=False if args.no_project else args.project,
+            baseline=args.baseline,
+            discover_files=True,
+            notes=notes,
+        )
+        prefix = root_prefix(args.path)
+        if not args.quiet:
+            for note in notes:
+                print(f"roaudit: {note}", file=sys.stderr)
         for fmt, dest in outputs.items():
-            write_report(dest, render(result, fmt, args.new_only), args.force)
+            write_report(dest, render(result, fmt, args.new_only, prefix), args.force)
         if not args.quiet:
             if outputs and args.format == "text":
                 print(summary(result))
             else:
-                print(render(result, args.format, args.new_only), end="")
+                print(render(result, args.format, args.new_only, prefix), end="")
         if result["errors"]:
             for error in result["errors"]:
                 print(
