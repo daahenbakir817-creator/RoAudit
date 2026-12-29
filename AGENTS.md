@@ -12,6 +12,7 @@ Read [PROJECT_STATUS.md](PROJECT_STATUS.md) and [HANDOVER.md](HANDOVER.md) first
 
 **Code**
 - Rules use the syntax tree and resolved locals, not text matching. When unsure, stay silent.
+- Rules exist in Python and in `plugin/src`. Change both and run `scripts/parity.py`.
 - Keep rule metadata, `docs/rules.md` and positive, negative and edge tests together.
 - Preserve deterministic order, the report schema and exit codes. Record visible changes in [CHANGELOG.md](CHANGELOG.md).
 - Every bug fix gets a regression test that fails without the fix. Log it in [DEVELOPMENT_WORKFLOWS.md](DEVELOPMENT_WORKFLOWS.md).
@@ -22,6 +23,7 @@ Read [PROJECT_STATUS.md](PROJECT_STATUS.md) and [HANDOVER.md](HANDOVER.md) first
 python -m pip install -e .
 python -m unittest discover -s tests
 python scripts/examples.py --check
+python scripts/plugin.py --check
 ```
 
 Without installing, set `PYTHONPATH=src`. Write public text in plain English. Update `PROJECT_STATUS.md` and `HANDOVER.md` at the end of a session.

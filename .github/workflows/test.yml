@@ -19,6 +19,32 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install .
       - run: python -m unittest discover -s tests -v
-      - run: roaudit scan examples/Harbor --project examples/Harbor/default.project.json --html report.html --json snapshot.json
-      - run: roaudit scan examples/Harbor --project examples/Harbor/default.project.json --baseline snapshot.json --new-only --fail-on info --sarif report.sarif
+      - run: roaudit scan examples/Harbor --html report.html --json snapshot.json
+      - run: roaudit scan examples/Harbor --baseline snapshot.json --new-only --fail-on info --sarif report.sarif
+      - run: roaudit scan examples/Harbor.rbxlx
       - run: python scripts/examples.py --check
+      - run: python scripts/plugin.py --check
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - run: python -m pip install .
+      - name: Get the official Luau tools
+        run: |
+          curl -fsSLo luau.zip https://github.com/luau-lang/luau/releases/download/0.751/luau-ubuntu.zip
+          echo "5078ded062b0fbc9a9250974b4bcaa6cd10886c24ca4cefa75ef6ab6bd4af1e9  luau.zip" | sha256sum --check
+          python -m zipfile -e luau.zip luau
+          chmod +x luau/*
+      - run: luau/luau-compile --null plugin/src/*.luau
+      - run: python scripts/parity.py --luau luau/luau
+      - run: python scripts/plugin.py
+      - run: python scripts/zipapp.py dist/roaudit.pyz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: roaudit
+          path: dist/

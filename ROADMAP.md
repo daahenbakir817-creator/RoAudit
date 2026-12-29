@@ -4,7 +4,7 @@ Order depends on feedback. Nothing here is a promise.
 
 **Before a public 0.1**
 - Trial with a few developers on real projects, then fix confusing or wrong findings.
-- Publish verified download files.
+- Publish verified download files and the plugin on the Creator Store.
 
 **Next**
 - Nested Rojo projects and sourcemaps, to resolve more imports.
@@ -13,8 +13,8 @@ Order depends on feedback. Nothing here is a promise.
 - A wider deprecated API list generated from official metadata, if its terms allow it.
 
 **Later, if people ask**
-- Studio plugin for projects without files on disk.
-- Instance and asset organization checks, which need place files.
+- Checks for instances and assets, now that place files can be read.
+- A signed Windows installer, which needs a code-signing certificate.
 - Parser adapter for the official Luau toolchain.
 
 **Not planned**

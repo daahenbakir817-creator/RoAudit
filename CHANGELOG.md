@@ -1,14 +1,22 @@
 # Release notes
 
-## 0.1.0-rc.1 · Local candidate · 2026-12-29
+## 0.1.0-rc.1 · Local candidate
 
-First review candidate. Python package version `0.1.0rc1`. No public release yet.
+First review candidate. No public release yet.
 
-- Added 19 checks for resources, security, data stores, project structure, performance, Roblox API use and code quality.
-- Added deterministic local scans, optional Rojo mappings, TOML policy, explained suppressions, baseline differences and severity gates.
-- Added terminal, Markdown, SARIF, JSON, GitHub annotation and interactive offline HTML outputs with a ten-file example.
-- Added automatic use of `roaudit.toml` and the Rojo project in the scan root, and a GitHub Action.
-- Corrected 16 defects found in review and field validation. See the [register](DEVELOPMENT_WORKFLOWS.md).
-- Restricted replacement of existing files. Hardened malformed string handling and partial baseline comparisons. Excluded direct environment changes and protected timeout callbacks from two heuristics.
+**Three ways to use it**
+- Roblox Studio plugin with search, filters, explanations, line navigation and optional findings in the script editor.
+- Local app for the browser with drag and drop. A portable Windows package needs no installation.
+- Command line, single-file archive and GitHub Action.
 
-Use the same root and settings for comparisons. See [known limitations](KNOWN_LIMITATIONS.md) before enabling a required gate. Schema 1 and fingerprints may change before 1.0. Follow Semantic Versioning with separate pre-release tags.
+**Input**
+- Place and model files: `.rbxl`, `.rbxlx`, `.rbxm` and `.rbxmx`, with the instance path of each script.
+- Folders with Luau files and an optional Rojo project.
+
+**Checks and reports**
+- 20 checks for security, player data, memory, structure, performance, Roblox APIs and quality.
+- Repeated findings of one check in one script are shown as one topic.
+- Text, Markdown, JSON, SARIF, GitHub annotations and an interactive HTML report.
+- Baselines, explained exceptions, rule settings and a severity gate.
+
+The [defect register](DEVELOPMENT_WORKFLOWS.md) lists what reviews and field tests corrected. The JSON format and fingerprints may change before 1.0.

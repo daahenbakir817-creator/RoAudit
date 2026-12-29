@@ -5,11 +5,12 @@
 1. **Research.** Find an official source for every Roblox claim. Check `RESEARCH.md` first.
 2. **Acceptance.** Write down code that must be reported and code that must not, before writing the rule.
 3. **Reference version.** Build the narrowest useful version.
-4. **Test.** Positive, negative and edge cases. The examples in the rule text are tested too.
-5. **Measure.** Run it on the pinned public projects and read the findings in their source. See [TEST_PLAN.md](TEST_PLAN.md).
-6. **Independent review.** Someone who did not write it tries to break it with realistic code.
-7. **Fix and register.** Every confirmed defect gets a row below and a regression test.
-8. **Repeat** 4 and 5. Then update the docs and changelog.
+4. **Port and compare.** Change the plugin too, then run `scripts/parity.py`.
+5. **Test.** Positive, negative and edge cases. The examples in the rule text are tested too.
+6. **Measure.** Run it on the pinned public projects and read the findings in their source. See [TEST_PLAN.md](TEST_PLAN.md).
+7. **Independent review.** Someone who did not write it tries to break it with realistic code.
+8. **Fix and register.** Every confirmed defect gets a row below and a regression test.
+9. **Repeat** 5 and 6. Then update the docs and changelog.
 
 A rule that stays noisy is narrowed, lowered to info or removed.
 

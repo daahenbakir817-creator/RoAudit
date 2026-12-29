@@ -14,7 +14,8 @@ roaudit scan examples/Harbor --project examples/Harbor/default.project.json --co
 
 | Option | Behavior |
 | --- | --- |
-| `scan [path]` | A directory (default current directory) or one explicit Lua/Luau file. A single file bypasses directory ignores and provides only that file for resolution. |
+| `scan [path]` | A folder (default: the current one), one Lua or Luau file, or a place or model file (`.rbxl`, `.rbxlx`, `.rbxm`, `.rbxmx`). |
+| `app [path]` | Open RoAudit in your browser and drop files on it. With a path, scan it right away. `--no-browser` only prints the address. |
 | `--config FILE` | Use this TOML file. By default `roaudit.toml` in the scan root is used when it exists. `--no-config` turns that off. |
 | `--project FILE` | Use this Rojo project from the scan root for imports and client detection. By default `default.project.json` is used, or the only `*.project.json`. An unusable automatic choice is skipped with a message. `--no-project` turns it off. All eligible files under the root are still scanned. |
 | `--format text, json, html, markdown, sarif or github` | Choose one stdout format. With a saved report the default text output becomes a summary. `github` prints workflow annotations. |
@@ -73,6 +74,16 @@ Save a private baseline in a trusted location. Run on a second revision of the s
 Do not allow a proposed branch to silently replace its own policy or baseline. Review baseline changes independently. The [repository workflow](../.github/workflows/test.yml) tests the tool itself. Neither uploads reports.
 
 Fingerprints combine relative file path, rule ID, a bounded source anchor (up to 256 characters, or the target path for cycle edges) and occurrence count for matching duplicates. The digest tolerates line movement. Renames, edits and reordered identical calls can change or obscure identity. A prior match missing from a parsed file is **resolved** when comparable. This does not certify a fix. Missing files, disabled checks, matching suppressions, changed complexity limits and incomplete cycle coverage can produce **unverified** results. The cycle policy is conservative when any import is unresolved.
+
+## Place and model files
+
+Scripts from a place file are reported by their path in Studio, such as `ServerScriptService.Shop:12`. In JSON, `path` is a unique key such as `ServerScriptService/Shop.server.luau` and `instance` is the readable path. Patterns in `ignore` match the key. The file is only read.
+
+Identical copies of a script are reviewed once. GitHub and SARIF output point to the place file and name the script in the message, because the script has no file of its own.
+
+Settings are read from `roaudit.toml` in the same folder. A folder scan ignores place files, since they often are builds of the same scripts.
+
+Python 3.14 reads the compressed parts of new binary files with its standard library. Older versions use a slower built-in reader with the same result.
 
 ## Rojo and locations
 

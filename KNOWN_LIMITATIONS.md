@@ -2,7 +2,7 @@
 
 **Static analysis only.** RoAudit reads text. It never runs code, so it cannot know how often a branch runs, how large a tree is, how long an object lives or whether a pattern costs measurable time.
 
-**Files on disk only.** Scripts that exist only inside a place file are invisible. Use Rojo or another export.
+**Scripts only.** Meshes, terrain, attributes, physics settings and other content of a place are not reviewed. Scripts in packages from the Creator Store are treated like your own.
 
 ## Types and data flow
 
@@ -32,6 +32,17 @@ Each entry in the [rule reference](docs/rules.md) lists its own limits. The most
 - `declare` definition files and very deep nesting (roughly 300 levels, or 100 nested callbacks) are rejected.
 - Files over 2 MiB, links and junctions are skipped or rejected.
 - Luau evolves. New syntax needs a parser update.
+
+## Place files and Studio
+
+- Scripts that were compiled, as in some published plugins, contain no source and are reported as unreadable.
+- Linked sources and scripts created while the game runs are not seen.
+- Two scripts with the same name in the same place cannot be told apart, so their relative imports stay unresolved.
+- The plugin shows checks across several scripts only in its panel, not in the script editor.
+
+## Windows
+
+The portable package contains no program signed by RoAudit. Windows application control blocks unsigned programs, so there is no installer or `.exe` until the project can sign them.
 
 ## Comparisons
 
