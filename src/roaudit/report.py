@@ -27,6 +27,11 @@ def _public_data(report: dict) -> dict:
         ("errors", "path line column message"),
     ):
         result[group] = [_project(row, keys) for row in report[group]]
+    result["container"] = report.get("container")
+    for row, original in zip(result["files"], report["files"], strict=True):
+        for field in ("instance", "copies"):
+            if field in original:
+                row[field] = original[field]
     for row, original in zip(result["findings"], report["findings"], strict=True):
         for field in ("target", "target_line", "score", "subject"):
             if field in original:

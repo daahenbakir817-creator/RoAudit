@@ -35,6 +35,11 @@ Tests are in `tests/test_regressions.py` as `test_d1...`.
 | D14 | Server file treated as client code | The innermost folder name decided | Outermost container decides | Test misleading folder names |
 | D15 | Class methods and global handlers not followed | Only local functions were resolved | Resolve unique definitions per file | Cover beginner and object styles |
 | D16 | `WaitForChild(name, 9e9)` reported as a risky timeout | Every numeric timeout was treated alike | Ignore timeouts of an hour or more | Read findings in real projects, not only counts |
+| D17 | Listener on a new tween or animation reported as piling up | Only `Clone` and `Instance.new` counted as new objects | Know methods that create objects | Review findings in games, not only libraries |
+| D18 | One-time effects reported as creation every frame | Conditions were ignored | Report only unconditional creation | Same |
+| D19 | Sliding time windows reported as slow queues | Only size limits were recognized | Recognize a test on the first entry | Same |
+| D20 | Listeners in Roact and React components missed | Only event handlers were followed | Treat component setup as repeating | List and read code the rule did not report |
+| D21 | All imports of same-named scripts unresolved in place files | Ambiguity blocked absolute paths too | Block only relative paths | Test names that are common in Studio |
 
 ## Lessons
 

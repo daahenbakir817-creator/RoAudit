@@ -172,13 +172,14 @@ class Functions:
         for current in order:  # Grows while iterating.
             for node in scope(current):
                 helper = self.called(node)
-                if helper is not None and helper not in seen and _always_runs(node, current):
+                if helper is not None and helper not in seen and always_runs(node, current):
                     seen.add(helper)
                     order.append(helper)
         return order
 
 
-def _always_runs(node: n.Node, func: n.Function) -> bool:
+def always_runs(node: n.Node, func: n.Function) -> bool:
+    """True when no condition stands between a function and a node inside it."""
     child = node
     for parent in node.ancestors():
         if parent is func:

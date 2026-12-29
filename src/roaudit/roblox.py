@@ -46,8 +46,9 @@ RULES = {
         "medium",
         "medium",
         description="A repeating event handler connects to a service event and discards the connection.",
-        explanation="Services live as long as the server or client. Every time the outer event fires, one "
-        "more listener stays active and keeps its captured values, such as a player who already left.",
+        explanation="Services live as long as the server or client. Every time the outer event fires, or the "
+        "interface component appears, one more listener stays active and keeps its captured values, such "
+        "as a player who already left.",
         fix="Keep the connection and disconnect it when its owner goes away, or connect once outside "
         "the handler and loop over the current owners.",
         before="players.PlayerAdded:Connect(function(player)\n    run.Heartbeat:Connect(function()\n"
@@ -201,7 +202,7 @@ _REPEATING = {
     "DescendantAdded", "DescendantRemoving", "OnServerEvent", "OnClientEvent", "Activated",
     "MouseButton1Click", "MouseButton1Down", "MouseButton1Up", "MouseEnter", "MouseLeave", "InputBegan",
     "InputChanged", "InputEnded", "Touched", "TouchEnded", "Changed", "Equipped", "Unequipped",
-    "Triggered", "MouseClick",
+    "Triggered", "MouseClick", "Event",
 }  # fmt: skip
 _SIGNAL_METHODS = {
     "GetPropertyChangedSignal", "GetAttributeChangedSignal", "GetInstanceAddedSignal",
@@ -269,6 +270,7 @@ def _service_listeners(
         handler = functions.find(outer.args[0]) if repeating else None
         if handler is not None:
             handlers.append(handler)
+    handlers += _component_setups(chunk, functions)
     for handler in functions.reachable(handlers):
         for inner in scope(handler):
             if (
@@ -284,6 +286,22 @@ def _service_listeners(
             )
             if owned and service(signal.object, changed) and not guards.once(inner):
                 yield inner
+
+
+def _component_setups(chunk: ParsedChunk, functions: Functions) -> Iterator[n.Function]:
+    """Functions that Roact and React run every time a component appears."""
+    for stat in chunk.all(n.FunctionStat):
+        if isinstance(stat.target, n.Member) and stat.target.name in {"init", "didMount"}:
+            component = resolve(stat.target.object)
+            if isinstance(component, n.MethodCall) and component.name == "extend":
+                yield stat.func
+    for call in chunk.all(n.Call):
+        hook = resolve(call.func)
+        if isinstance(hook, n.Member) and hook.name in {"useEffect", "useLayoutEffect"} and call.args:
+            effect = functions.find(call.args[0])
+            # An effect that returns something returns its cleanup.
+            if effect is not None and not any(isinstance(x, n.Return) and x.values for x in scope(effect)):
+                yield effect
 
 
 class _Protected:

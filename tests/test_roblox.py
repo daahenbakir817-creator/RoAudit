@@ -327,7 +327,7 @@ class ProjectRuleTests(unittest.TestCase):
         self.put("game/bad.luau", "local =")
         data = scan(self.root)
         output = render(data, "github", prefix="sub/")
-        self.assertIn("::warning file=sub/game/50%25%2Ca.luau,line=1,col=1,title=RA301 ", output)
+        self.assertIn("::notice file=sub/game/50%25%2Ca.luau,line=1,col=1,title=RA301 ", output)
         self.assertIn("::error file=sub/game/bad.luau,line=1", output)
         self.assertEqual(json.loads(render(data, "sarif", prefix="sub/"))["runs"][0]["results"][0]
                          ["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],

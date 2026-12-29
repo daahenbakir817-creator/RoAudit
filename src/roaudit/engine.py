@@ -18,7 +18,7 @@ from .syntax import nodes as n
 CATALOG = dict(sorted({**rules.RULES, **roblox.RULES, "RA401": graph.CYCLE}.items()))
 LEVELS = {"info": 1, "warning": 2, "error": 3}
 MAX_BYTES = 2 * 1024 * 1024
-DEFAULT_COMPLEXITY = 15
+DEFAULT_COMPLEXITY = 25
 #: A script copied at least this often in a place file is reported.
 MIN_COPIES = 3
 SUPPRESS = re.compile(r"--\s*roaudit-ignore-next-line\s+(RA\d{3})\s+--\s*(\S.*)")

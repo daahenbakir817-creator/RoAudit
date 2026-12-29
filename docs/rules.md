@@ -12,7 +12,7 @@ examples. They illustrate a change to review, never a patch to apply blindly.
 | [RA104](#ra104) | Parent passed to Instance.new | Info | High | Small |
 | [RA201](#ra201) | Discarded connection in a frame callback | Warning | Medium | Small |
 | [RA202](#ra202) | Service listener added by a repeating event | Warning | Medium | Medium |
-| [RA301](#ra301) | Legacy scheduler call | Warning | High | Small |
+| [RA301](#ra301) | Legacy scheduler call | Info | High | Small |
 | [RA302](#ra302) | Function above complexity limit | Info | High | Large |
 | [RA303](#ra303) | Repeated literal table key | Warning | High | Small |
 | [RA304](#ra304) | Possible yield in a render callback | Warning | Medium | Medium |
@@ -72,7 +72,8 @@ different semantics. See [Roblox's high-frequency event guidance](https://create
 appears in a frame callback. If one visual follows the player, create it once,
 update its transform in the callback, disconnect and destroy it on teardown.
 Separate effects may need different instances. Check the allocation rate and
-instance count before introducing a pool. This rule cannot infer object
+instance count before introducing a pool. Creation behind a condition is not reported,
+because it is usually a single event. This rule cannot infer object
 lifetimes. See [script memory usage](https://create.roblox.com/docs/performance-optimization/improve#script-memory-usage).
 
 ## RA103
@@ -81,7 +82,8 @@ lifetimes. See [script memory usage](https://create.roblox.com/docs/performance-
 shifts the others. Repeating this to drain the whole array can take quadratic
 work. The rule checks `table.remove(queue, 1)` on a variable from outside the
 loop, or on a field such as `self.queue`. It skips one-time loop setup, fresh local
-queues inside the loop and lists kept below a limit with `#list > limit`.
+queues inside the loop, lists kept below a limit with `#list > limit` and loops that
+drop expired entries by testing `list[1]`.
 Small arrays or an early exit may make the shift negligible.
 
 ```luau
@@ -138,6 +140,10 @@ not reported, because [Destroy](https://create.roblox.com/docs/reference/engine/
 disconnects them. A handler that starts with `if connected then return end` and then
 sets that flag is not reported either.
 
+The same applies to code that runs each time an interface component appears: the
+`init` and `didMount` methods of Roact components, and `useEffect` functions in React
+that return no cleanup.
+
 ## RA301
 
 The check skips files containing a direct call named `setfenv`. Such calls can
@@ -164,7 +170,7 @@ before choosing between immediate and deferred execution.
 for every `if` and `elseif` condition, including conditional expressions,
 every `while`, `repeat` and `for` loop, and every `and` or `or` expression.
 Nested functions get separate scores. The file's top level has no score.
-The default flag starts at **16** because the threshold is **15** and the
+The default flag starts at **26** because the threshold is **25** and the
 comparison is strictly greater than the threshold.
 
 For example, `if ready and visible then draw() end` adds two points.

@@ -124,7 +124,7 @@ class PlaceFiles(unittest.TestCase):
 
         result = scan(self.put("a.rbxlx", pf.to_xml(coins(5))))
         self.assertEqual([(f["rule"], f.get("subject")) for f in result["findings"]],
-                         [("RA301", None), ("RA404", "5 copies")])  # fmt: skip
+                         [("RA404", "5 copies"), ("RA301", None)])  # fmt: skip
         self.assertEqual(len(result["files"]), 5)
         result = scan(self.put("a.rbxlx", pf.to_xml(coins(2))))
         self.assertEqual([f["rule"] for f in result["findings"]], ["RA301"])

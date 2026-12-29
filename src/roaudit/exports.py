@@ -51,20 +51,39 @@ def detail(entry, data, markdown=False):
     return ""
 
 
+def grouped(entries):
+    """Join repeated findings of one rule in one file, so a habit reads as one point."""
+    groups = {}
+    for number, entry in enumerate(entries):
+        key = (entry.get("rule", number), entry["path"], entry.get("status"), entry.get("target"))
+        groups.setdefault(key, []).append(entry)
+    return [(members[0], members[1:]) for members in groups.values()]
+
+
+def _more_lines(others):
+    if not others:
+        return ""
+    lines = [str(entry["line"]) for entry in others]
+    shown = ", ".join(lines[:8]) + (f" and {len(lines) - 8} more" if len(lines) > 8 else "")
+    return f" (also line {shown})"
+
+
 def readable(data, markdown=False, only_new=False):
     lines = ["# RoAudit" if markdown else "RoAudit", "", summary(data), ""]
     names = labels(data)
-    for entry in data["errors"] + data["findings"] + data["resolved"] + data["unverified"]:
+    entries = data["errors"] + data["findings"] + data["resolved"] + data["unverified"]
+    if only_new:
+        entries = [e for e in entries if "rule" not in e or e["status"] == "new"]
+    for entry, others in grouped(entries):
         rule = data["rules"].get(entry.get("rule"))
-        if rule and only_new and entry["status"] != "new":
-            continue
         path = display_path(names.get(entry["path"], entry["path"]), markdown)
         loc = f"{path}:{entry['line']}:{entry['column']}"
         if rule:
             label = f"{entry['rule']} {rule['severity']} ({rule['confidence']})"
             if data["compared"]:
                 label = f"{entry['status']} {label}"
-            body = f"{label} {rule['name']}{detail(entry, data, markdown)} — {rule['fix']}"
+            more = _more_lines(others)
+            body = f"{label} {rule['name']}{detail(entry, data, markdown)}{more} — {rule['fix']}"
         else:
             body = f"Incomplete scan — {entry['message']}"
         lines.append(f"- **{loc}** {body}" if markdown else f"{loc}  {body}")

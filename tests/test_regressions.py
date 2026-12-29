@@ -14,6 +14,8 @@ from roaudit import roblox, rules
 from roaudit.cli import main
 from roaudit.engine import scan
 from roaudit.exports import render
+from roaudit.graph import Index
+from roaudit.syntax import nodes as n
 from roaudit.syntax import parse
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,7 +62,7 @@ class Regressions(unittest.TestCase):
             'python -P -m roaudit scan "${args[@]}" -- "$SCAN_PATH"', (ROOT / "action.yml").read_text()
         )
         env = {**os.environ, "PYTHONPATH": str(ROOT / "src"), "PYTHONUTF8": "1"}
-        command = [sys.executable, "-P", "-m", "roaudit", "scan", "--fail-on", "warning", "--", "."]
+        command = [sys.executable, "-P", "-m", "roaudit", "scan", "--fail-on", "info", "--", "."]
         done = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 1, done.stderr)
         self.assertNotIn("HIJACKED", done.stdout + done.stderr)
@@ -89,7 +91,7 @@ class Regressions(unittest.TestCase):
                 self.assertLess(time.perf_counter() - started, 10)
 
     def test_d4_create_once_is_not_per_frame_creation(self):
-        new = 'Instance.new("Part")'
+        new, scan_tree = 'Instance.new("Part")', "root:GetDescendants()"
         self.expect(
             [],
             frame(f"if not cache[player] then cache[player] = {new} end"),
@@ -103,13 +105,14 @@ class Regressions(unittest.TestCase):
             frame(f"if self.part ~= nil then return end self.part = {new}"),
         )
         self.expect(
-            ["RA102"],
-            frame(f"if not cache[a] then cache[b] = {new} end"),
-            frame(f"if not busy then busy = false use({new}) end"),
-            frame(f"part = other or {new}"),
-            frame(f"if part then return end other = {new}"),
-            frame(f"part = {new} if part then return end"),
+            ["RA101"],
+            frame(f"if not cache[a] then cache[b] = {scan_tree} end"),
+            frame(f"if not busy then busy = false use({scan_tree}) end"),
+            frame(f"part = other or {scan_tree}"),
+            frame(f"if part then return end other = {scan_tree}"),
+            frame(f"part = {scan_tree} if part then return end"),
         )
+        self.expect(["RA102"], frame(f"part = {new}"), frame(f"for i = 1, 3 do use({new}) end"))
         # A failed search leaves the variable empty, so this repeats every frame.
         self.expect(["RA101"], frame("if not target then target = nearest(root:GetDescendants()) end"))
 
@@ -217,6 +220,48 @@ class Regressions(unittest.TestCase):
             RUN + "players.PlayerAdded:Connect(function() if on then return end on = true "
             "run.Heartbeat:Connect(step) end)",
         )
+
+    def test_d17_objects_made_on_the_spot(self):
+        self.expect(
+            [],
+            frame("local tween = TweenService:Create(a, b, c) tween.Completed:Connect(done)"),
+            frame("animator:LoadAnimation(jump).Stopped:Connect(done)"),
+        )
+
+    def test_d18_one_time_effects_are_not_per_frame_creation(self):
+        self.expect([], frame('if hit then Instance.new("Explosion") end'))
+
+    def test_d19_expired_entries_are_not_a_batch(self):
+        self.expect([], "while history[1] and now - history[1].time > 2 do table.remove(history, 1) end")
+
+    def test_d20_listeners_in_components_and_bindable_events(self):
+        listen = "players.PlayerAdded:Connect(update)"
+        self.expect(
+            ["RA202"],
+            RUN + f'local Screen = Roact.Component:extend("Screen") function Screen:init() {listen} end',
+            RUN
+            + f'local Screen = Roact.Component:extend("Screen") function Screen:didMount() {listen} end',
+            RUN + f"React.useEffect(function() {listen} end, {{}})",
+            RUN + f"start.Event:Connect(function() if ready then {listen} end end)",
+        )
+        self.expect(
+            [],
+            RUN + f"local Service = {{}} function Service:init() {listen} end",
+            RUN + "React.useEffect(function() local c = players.PlayerAdded:Connect(update) "
+            "return function() c:Disconnect() end end, {})",
+        )
+
+    def test_d21_twins_can_use_absolute_paths(self):
+        graph_index = Index(["a.server.luau", "b.server.luau", "Data.luau"], None, {
+            "a.server.luau": ("ServerScriptService", "Script"),
+            "b.server.luau": ("ServerScriptService", "Script"),
+            "Data.luau": ("ReplicatedStorage", "Data"),
+        })  # fmt: skip
+        [absolute, relative] = parse("require(game.ReplicatedStorage.Data) require(script.Data)").all(
+            n.Call
+        )
+        self.assertEqual(graph_index.target("a.server.luau", absolute.args[0], set()), "Data.luau")
+        self.assertIsNone(graph_index.target("a.server.luau", relative.args[0], set()))
 
     def test_d13_third_copy_of_a_nested_function(self):
         lines = "\n".join(f"        print(values.item{i}, other.item{i}, {i})" for i in range(12))

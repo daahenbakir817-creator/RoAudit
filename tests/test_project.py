@@ -133,7 +133,7 @@ class Project(unittest.TestCase):
         self.assertEqual([f["status"] for f in result["findings"]], ["unchanged", "unchanged", "new"])
         self.assertEqual(len(result["resolved"]), 1)
         self.assertEqual(len(json.loads(render(result, "sarif", True))["runs"][0]["results"]), 1)
-        self.assertEqual(self.cli("--baseline", baseline, "--fail-on", "warning"), 1)
+        self.assertEqual(self.cli("--baseline", baseline, "--fail-on", "info"), 1)
         self.put("x.lua", "wait()")
         self.assertEqual(self.cli("--baseline", baseline, "--fail-on", "info"), 0)
 
@@ -216,7 +216,7 @@ class Project(unittest.TestCase):
         source = self.put("input.lua", 'error("never executed")\nwait()')
         before = source.read_bytes(), source.stat().st_mtime_ns
         with patch.object(socket, "socket", side_effect=AssertionError):
-            self.assertEqual(self.cli("--fail-on", "warning"), 1)
+            self.assertEqual(self.cli("--fail-on", "info"), 1)
         self.assertEqual(list(self.root.iterdir()), [source])
         self.assertEqual(before, (source.read_bytes(), source.stat().st_mtime_ns))
 

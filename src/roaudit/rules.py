@@ -8,6 +8,7 @@ from .flow import (
     CONNECT,
     Functions,
     Guards,
+    always_runs,
     changed_globals,
     discarded,
     global_name,
@@ -118,7 +119,7 @@ RULES = {
     "RA301": _rule(
         "Legacy scheduler call",
         "Roblox",
-        "warning",
+        "info",
         "high",
         "small",
         description="The script calls the global wait, spawn or delay function.",
@@ -261,14 +262,21 @@ def _in_repeating_loop(call: n.Call) -> bool:
             break
         if isinstance(ancestor, n.If) and child in ancestor.blocks and _trims(ancestor.conds, key):
             return False
-        if isinstance(ancestor, n.While) and child is ancestor.body and _trims([ancestor.cond], key):
-            return False
+        if isinstance(ancestor, n.While) and child is ancestor.body:
+            if _trims([ancestor.cond], key) or _reads_first(ancestor.cond, key):
+                return False
         if isinstance(ancestor, n.LOOPS):
             if isinstance(ancestor, (n.While, n.Repeat)) or child is ancestor.body:
                 binding = root.binding
                 return binding is None or binding.decl.offset < ancestor.offset
         child = ancestor
     return False
+
+
+def _reads_first(cond: n.Node, key: tuple) -> bool:
+    """``list[1].time < limit`` drops expired entries, it does not process a batch."""
+    first = (*key, ("number", "1"))
+    return any(isinstance(node, n.Index) and place(node) == first for node in cond.walk())
 
 
 def _trims(conds: list[n.Node], key: tuple) -> bool:
@@ -302,10 +310,14 @@ def _duplicate_keys(table: n.Table, source: str) -> Iterator[n.TableItem]:
         seen.add(value)
 
 
+#: Methods that return a new object each time, whose events end with it.
+_CREATORS = {"Clone", "Create", "LoadAnimation"}
+
+
 def _new_object(expr: n.Node, changed: set[str]) -> bool:
     """True for a signal on an instance created in the same place it is connected."""
     while isinstance(expr, (n.Member, n.MethodCall)):
-        if isinstance(expr, n.MethodCall) and expr.name == "Clone":
+        if isinstance(expr, n.MethodCall) and expr.name in _CREATORS:
             return True
         expr = resolve(expr.object)
     return is_instance_new(expr, changed)
@@ -326,7 +338,8 @@ def _frame_issues(
         elif isinstance(call, n.Call):
             target = resolve(call.func)
             if is_instance_new(call, changed):
-                found = "RA102"
+                # Behind a condition it is usually a single event, such as a hit effect.
+                found = "RA102" if always_runs(call, func) else None
             elif render and isinstance(target, n.Member) and target.name == "wait":
                 found = "RA304" if global_name(target.object, changed) == "task" else None
         if found and not guards.once(call):
@@ -362,7 +375,7 @@ def _protected(node: n.Node, changed: set[str]) -> bool:
 
 
 def analyze(
-    chunk: ParsedChunk, max_complexity: int = 15, *, scores=None, changed=None
+    chunk: ParsedChunk, max_complexity: int = 25, *, scores=None, changed=None
 ) -> Iterator[tuple[str, n.Node]]:
     """Emit (rule ID, source node) pairs. Filtering belongs to the project layer."""
     if changed is None:

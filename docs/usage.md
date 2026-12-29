@@ -33,7 +33,7 @@ Save this as `roaudit.toml` in the project root.
 
 ```toml
 ignore = ["vendor/*", "*.spec.luau"]
-max_complexity = 15
+max_complexity = 25
 include_packages = false
 
 [rules]
@@ -41,7 +41,7 @@ RA303 = "error"
 RA103 = "off"
 ```
 
-The first and last sections above are example overrides. Defaults are an empty ignore list, complexity 15, packages excluded and the [catalog severities](rules.md). Values are `info`, `warning`, `error` or `off`. Unknown keys and rule IDs fail the scan. Use a positive integer threshold. Matches use a strict greater-than test.
+The first and last sections above are example overrides. Defaults are an empty ignore list, complexity 25, packages excluded and the [catalog severities](rules.md). Values are `info`, `warning`, `error` or `off`. Unknown keys and rule IDs fail the scan. Use a positive integer threshold. Matches use a strict greater-than test.
 
 SARIF and GitHub paths start at the working directory, so run RoAudit from the repository root. Other formats use paths relative to the scan root.
 

@@ -143,9 +143,9 @@
       const fill = el("span");
       fill.style.width = (file.issues / ranked[0].issues * 100) + "%";
       const jump = button("hot", () => select("findings", { path: file.path }, true),
-                          el("span", "truncate", filename(file.path)), el("span", "track", fill),
+                          el("span", "truncate", file.instance ? file.instance.split(".").pop() : filename(file.path)), el("span", "track", fill),
                           el("strong", "", number(file.issues)));
-      jump.title = file.path;
+      jump.title = shown(file.path);
       jump.setAttribute("aria-label", file.path + ", " + count(file.issues, "finding"));
       $("most").append(jump);
     }
@@ -205,9 +205,34 @@
     return el("div", "labels grid", ...labels.map(label => el("span", "", label)));
   }
 
+  // Scripts from a place file have a Studio path such as Workspace.Door.Script.
+  const instances = new Map(files.filter(f => f.instance).map(f => [f.path, f.instance]));
+  const shown = path => instances.get(path) ?? path;
+
   function location(f) {
     // Bidirectional isolation keeps file names from reordering the line number.
-    return el("span", "location", el("bdi", "", f.path), el("strong", "", ":" + f.line + ":" + f.column));
+    const place = el("span", "location", el("bdi", "", shown(f.path)),
+      el("strong", "", ":" + f.line + ":" + f.column));
+    if (f.others.length) place.append(el("small", "more", "+" + f.others.length + " more"));
+    return place;
+  }
+
+  // One habit in one file is one thing to review.
+  function group(entries) {
+    const groups = new Map();
+    for (const f of entries) {
+      const key = JSON.stringify([f.rule, f.path, f.status, f.target ?? ""]);
+      if (groups.has(key)) groups.get(key).others.push(f);
+      else groups.set(key, { ...f, others: [] });
+    }
+    return [...groups.values()];
+  }
+
+  function allLocations(f) {
+    const all = [f, ...f.others];
+    const list = el("p", "lines", el("strong", "", count(all.length, "place") + ": "),
+      all.slice(0, 60).map(x => "line " + x.line).join(", ") + (all.length > 60 ? " …" : ""));
+    return el("div", "every", list);
   }
 
   function example(label, value) {
@@ -230,7 +255,7 @@
     const info = el("span", "rule", el("code", "", f.rule), " · " + rule.category);
     if (f.score) info.append(" · Score " + f.score + " · Limit " + report.max_complexity);
     if (f.subject) info.append(" · " + f.subject);
-    if (f.target) info.append(" → ", el("bdi", "", f.target + (f.target_line ? ":" + f.target_line : "")));
+    if (f.target) info.append(" → ", el("bdi", "", shown(f.target) + (f.target_line ? ":" + f.target_line : "")));
     if (f.status === "new" || f.status === "resolved") info.append(el("small", f.status, title(f.status)));
     const badge = el("span", "badge " + rule.severity, icon(rule.severity), title(rule.severity));
     const details = el("details", "issue",
@@ -242,7 +267,9 @@
       )
     );
     details.addEventListener("toggle", () => {
-      if (details.open && details.children.length === 1) details.append(guidance(rule));
+      if (!details.open || details.children.length > 1) return;
+      if (f.others.length) details.append(allLocations(f));
+      details.append(guidance(rule));
     });
     return details;
   }
@@ -256,7 +283,7 @@
     findingsLink.setAttribute("aria-label", file.path + ", " + count(file.issues, "finding"));
     const metric = (label, text) => el("span", "metric", el("span", "sr", label + " "), text);
     return el("div", "file grid",
-      el("bdi", "location", file.path),
+      el("bdi", "location", shown(file.path)),
       metric("Lines", number(file.lines)),
       metric("Functions", file.parsed ? number(file.complexities.length) : "—"),
       metric("Peak complexity", file.parsed ? file.peak || "—" : "Skipped"),
@@ -316,15 +343,18 @@
           && (!severity || r.severity === severity)
           && (!confidence || r.confidence === confidence)
           && (!state.quick || (r.confidence === "high" && r.effort === "small"))
-          && (!query || includes(query, f.path, f.target ?? "", f.subject ?? "", f.rule, r.name, r.category, r.description));
+          && (!query || includes(query, f.path, shown(f.path), f.target ?? "", f.subject ?? "", f.rule, r.name, r.category, r.description));
       });
+      const total = data.length;
+      data = group(data);
       row = findingRow;
-      noun = change === "resolved" ? "resolved finding" : "finding";
-      hint = state.quick ? "High confidence, small effort" : "Highest severity first";
-      if (state.path) hint += " · " + state.path;
+      noun = change === "resolved" ? "resolved finding" : total > data.length ? "topic" : "finding";
+      hint = (total > data.length ? "in " + count(total, "place") + "  ·  " : "")
+        + (state.quick ? "High confidence, small effort" : "Highest severity first");
+      if (state.path) hint += " · " + shown(state.path);
       if (data.length) list.append(rowHeader(["", "Severity", "Finding", "Location", "Confidence", "Effort"]));
     } else if (state.view === "files") {
-      data = ranked.filter(f => includes(query, f.path));
+      data = ranked.filter(f => includes(query, f.path, shown(f.path)));
       const key = $("order").value;
       if (key !== "issues") data.sort((a, b) =>
         (key === "path" ? 0 : b[key] - a[key]) || compareText(a.path, b.path));
