@@ -57,6 +57,17 @@
       "path": "server/Arrivals.server.luau"
     },
     {
+      "complexities": [
+        3,
+        1,
+        1,
+        1
+      ],
+      "lines": 19,
+      "parsed": true,
+      "path": "server/Profiles.server.luau"
+    },
+    {
       "complexities": [],
       "lines": 5,
       "parsed": true,
@@ -97,6 +108,12 @@
       "lines": 2,
       "parsed": true,
       "path": "shared/Schedule.luau"
+    },
+    {
+      "complexities": [],
+      "lines": 4,
+      "parsed": true,
+      "path": "world/Crane/Weld.server.luau"
     }
   ],
   "findings": [
@@ -108,6 +125,32 @@
       "rule": "RA402",
       "status": "current",
       "subject": "ServerStorage"
+    },
+    {
+      "column": 16,
+      "fingerprint": "d80725eaefc2bcb181d027aef9ccb567cedf535af2589cdbd8fe73b5a6b23c17",
+      "line": 9,
+      "path": "server/Profiles.server.luau",
+      "rule": "RA310",
+      "status": "current"
+    },
+    {
+      "column": 184,
+      "fingerprint": "7eea7a2f7453e36fefeb5b43bd15cbd9b55b25a7d731ed739808a03f74b091da",
+      "line": 4,
+      "path": "world/Crane/Weld.server.luau",
+      "rule": "RA502",
+      "status": "current",
+      "subject": "code far to the right"
+    },
+    {
+      "column": 184,
+      "fingerprint": "f7053ba656fb07436f12a02948b2727c8fc5c5fe8e0591b9e62c336c61b6c655",
+      "line": 4,
+      "path": "world/Crane/Weld.server.luau",
+      "rule": "RA502",
+      "status": "current",
+      "subject": "disguised call"
     },
     {
       "column": 20,
@@ -235,7 +278,7 @@
     }
   ],
   "max_complexity": 40,
-  "project": "752233445e361277ef0a11d9b6bc933170bb56aab4aeb2c8d02db325b4ffef66",
+  "project": "947e41facc89e7c5731d0b02e6869ee226a14639ae9edb897bf126f0da39801c",
   "resolved": [],
   "rules": {
     "RA101": {

@@ -31,7 +31,9 @@ end
 for _, e in report.errors do
 	print("E", e.item.key, e.line)
 end
-print("S", #report.files, report.links, report.unresolved, report.suppressed)
+local lines = 0
+for _, f in report.files do lines += f.lines end
+print("S", #report.files, lines, report.links, report.unresolved, report.suppressed)
 """
 
 
@@ -50,7 +52,8 @@ def expected(root):
              str(f.get("score", "")), f.get("subject", "")] += 1  # fmt: skip
     for error in report["errors"]:
         rows["E", error["path"], str(error["line"])] += 1
-    totals = len(report["files"]), len(report["edges"]), report["unresolved"], report["suppressed"]
+    lines = sum(file["lines"] for file in report["files"] if file["parsed"])
+    totals = len(report["files"]), lines, len(report["edges"]), report["unresolved"], report["suppressed"]
     rows[("S", *map(str, totals))] += 1
     return report, rows
 
@@ -95,7 +98,7 @@ def test_snippets(folder):
 
     syntax.parse = recording
     sys.path.insert(0, "tests")
-    suite = unittest.defaultTestLoader.loadTestsFromNames(["test_rules", "test_roblox", "test_regressions"])
+    suite = unittest.defaultTestLoader.loadTestsFromNames(["test_rules", "test_roblox", "test_regressions", "test_hazards"])
     with contextlib.redirect_stdout(io.StringIO()):
         unittest.TextTestRunner(stream=io.StringIO()).run(suite)
     syntax.parse = original

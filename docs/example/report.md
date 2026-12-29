@@ -1,6 +1,6 @@
 # RoAudit
 
-10/10 files · 79 lines · 13 problems · 3 suggestions
+12/12 files · 102 lines · 16 problems · 3 suggestions
 
 ## Players cannot see this server folder
 
@@ -11,6 +11,26 @@ Players never receive what is inside these folders. The script gets an error, or
 **What to try:** Move what players need to ReplicatedStorage, or ask the server for it with a remote.
 
 - client/Manifest.client.luau:2:18 (ServerStorage)
+
+## A failed load can wipe saved data
+
+Error · RA310 · medium confidence
+
+Data stores fail now and then. If loading fails here, the player continues with starting values. The next save writes those over the real data, and the player loses everything.
+
+**What to try:** Remember that loading failed and do not save for that player. Try again a few times, or ask the player to rejoin. Test it by making the load fail on purpose.
+
+- server/Profiles.server.luau:9:16
+
+## Hidden code
+
+Error · RA502 · high confidence
+
+It pushes code far off the screen, or disguises a call that loads code from someone else's asset. Free models with a backdoor do this. Such code can give a stranger control of your game.
+
+**What to try:** Do not play or publish the game yet. Look at the marked line, scroll far to the right, and delete the script unless you know exactly what it does. Then check the rest of that model.
+
+- world/Crane/Weld.server.luau:4:184 (code far to the right)  (also line 4)
 
 ## Searches all objects every frame
 

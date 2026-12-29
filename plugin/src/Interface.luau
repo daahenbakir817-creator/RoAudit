@@ -9,8 +9,8 @@ local MEDIUM = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontW
 local REGULAR = Font.new("rbxasset://fonts/families/BuilderSans.json")
 local MONO = Font.new("rbxasset://fonts/families/RobotoMono.json")
 local SEVERITIES = { "error", "warning", "info" }
-local LABELS = { error = "Error", warning = "Warning", info = "Info" }
-local PLURALS = { error = "Errors", warning = "Warnings", info = "Info" }
+local LABELS = { error = "Error", warning = "Warning", info = "Suggestion" }
+local PLURALS = { error = "Errors", warning = "Warnings", info = "Suggestions" }
 local MARKS = { error = "x", warning = "!", info = "i" }
 local PAGE = 60
 
@@ -73,6 +73,9 @@ export type Actions = {
 	scan: () -> (),
 	open: (finding: any) -> (),
 	inline: (enabled: boolean) -> (),
+	ignore: (group: any) -> (),
+	turnOff: (rule: string) -> (),
+	showHidden: () -> (),
 }
 
 function Interface.mount(widget: DockWidgetPluginGui, rules: { [string]: any }, inlineEnabled: boolean, actions: Actions)
@@ -81,7 +84,7 @@ function Interface.mount(widget: DockWidgetPluginGui, rules: { [string]: any }, 
 	local state = {
 		report = nil :: any,
 		groups = {} :: { any },
-		shown = { error = true, warning = true, info = true },
+		shown = { error = true, warning = true, info = false },
 		query = "",
 		expanded = {} :: { [string]: boolean },
 		page = 1,
@@ -135,11 +138,8 @@ function Interface.mount(widget: DockWidgetPluginGui, rules: { [string]: any }, 
 		if group.failure then
 			return state.query == "" or string.find(string.lower(group.path), state.query, 1, true) ~= nil
 		end
-		if not state.shown[rule.severity] then
-			return false
-		end
 		if state.query == "" then
-			return true
+			return state.shown[rule.severity]
 		end
 		local haystack = string.lower(`{group.rule} {rule.name} {rule.category} {group.path}`)
 		return string.find(haystack, state.query, 1, true) ~= nil
@@ -201,11 +201,40 @@ function Interface.mount(widget: DockWidgetPluginGui, rules: { [string]: any }, 
 				actions.open(finding)
 			end)
 		end
+		local lines = {}
+		for _, line in group.findings[1].code or {} do
+			local mark = if line.number == group.findings[1].line then ">" else " "
+			table.insert(lines, string.format("%s %d  %s", mark, line.number, line.text))
+		end
+		if #lines > 0 then
+			code("Your code", table.concat(lines, "\n"), 12, parent)
+		end
 		section("Why it matters", rule.explanation, 20, parent)
 		section("What to try", rule.fix, 30, parent)
 		section("Check first", rule.limitation, 40, parent)
 		code("Before", rule.before, 50, parent)
 		code("Suggested approach", rule.after, 60, parent)
+		local choices = make("Frame", {
+			Name = "Choices",
+			BackgroundTransparency = 1,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, 0, 0, 0),
+			LayoutOrder = 70,
+			Parent = parent,
+		}, {
+			make("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				Wraps = true,
+				Padding = UDim.new(0, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+		button({ Name = "Ignore", Text = "Ignore this", LayoutOrder = 1, Parent = choices }, false, function()
+			actions.ignore(group)
+		end)
+		button({ Name = "TurnOff", Text = "Turn off this check", LayoutOrder = 2, Parent = choices }, false, function()
+			actions.turnOff(group.rule)
+		end)
 	end
 
 	local function row(group, order: number): Instance
@@ -251,7 +280,7 @@ function Interface.mount(widget: DockWidgetPluginGui, rules: { [string]: any }, 
 			BackgroundTransparency = 1,
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Position = UDim2.fromOffset(32, 0),
-			Size = UDim2.new(1, -56, 0, 0),
+			Size = UDim2.new(1, -76, 0, 0),
 			Parent = header,
 		}, {
 			stack(3),
@@ -265,14 +294,14 @@ function Interface.mount(widget: DockWidgetPluginGui, rules: { [string]: any }, 
 			}),
 		})
 		label({
-			Text = if open then "-" else "+",
-			FontFace = BOLD,
-			TextSize = 18,
+			Text = if open then "Less" else "More",
+			FontFace = MEDIUM,
+			TextSize = 14,
 			TextColor3 = colors.subtle,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromScale(1, 0),
-			Size = UDim2.fromOffset(18, 20),
+			Size = UDim2.fromOffset(36, 20),
 			Parent = header,
 		})
 		header.Activated:Connect(function()
@@ -352,8 +381,32 @@ function Interface.mount(widget: DockWidgetPluginGui, rules: { [string]: any }, 
 				table.insert(visible, group)
 			end
 		end
+		local waiting = if state.query == "" and not state.shown.info then state.report.totals.info else 0
+		local function offerSuggestions(order: number)
+			if waiting > 0 then
+				button({
+					Name = "Suggestions",
+					Text = `Show {waiting} smaller suggestion{if waiting == 1 then "" else "s"}`,
+					LayoutOrder = order,
+					Parent = list,
+				}, false, function()
+					state.shown.info = true
+					drawList()
+				end)
+			end
+			if (state.report.hidden or 0) > 0 then
+				button({
+					Name = "Hidden",
+					Text = `Bring back {state.report.hidden} ignored`,
+					LayoutOrder = order + 1,
+					Parent = list,
+				}, false, actions.showHidden)
+			end
+		end
 		if #visible == 0 then
-			if #state.groups == 0 then
+			if waiting > 0 and #state.groups > 0 and state.shown.error and state.shown.warning then
+				message("No problems found", "There are some smaller suggestions. Keep testing: RoAudit does not find everything.")
+			elseif #state.groups == 0 then
 				message(
 					"Nothing found",
 					"The enabled checks found no known problem patterns. That does not prove that everything works, so keep testing."
@@ -361,6 +414,7 @@ function Interface.mount(widget: DockWidgetPluginGui, rules: { [string]: any }, 
 			else
 				message("No matches", "Clear the search or turn a filter back on.")
 			end
+			offerSuggestions(10)
 			return
 		end
 		local last = math.min(#visible, state.page * PAGE)
@@ -373,6 +427,7 @@ function Interface.mount(widget: DockWidgetPluginGui, rules: { [string]: any }, 
 				drawList()
 			end)
 		end
+		offerSuggestions(#visible + 10)
 		list.CanvasPosition = position
 	end
 

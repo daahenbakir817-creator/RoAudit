@@ -3,6 +3,7 @@
 -- Detection rules. Mirrors src/roaudit/rules.py and src/roaudit/roblox.py.
 
 local Flow = require("./Flow")
+local Hazards = require("./Hazards")
 
 type Node = any
 type Set = { [any]: any }
@@ -49,6 +50,7 @@ local SENSITIVE =
 	set("Value Health MaxHealth WalkSpeed JumpPower JumpHeight CFrame Position Team Parent")
 local PERMISSIONS =
 	{ "admin", "owner", "moderator", "staff", "permission", "allowed", "authori", "rank", "creatorid" }
+local CONVERSIONS = set("math.floor math.ceil math.round math.abs Vector3.new CFrame.new")
 local COMPARISONS = { ["=="] = true, ["~="] = true, ["<"] = true, [">"] = true, ["<="] = true, [">="] = true, ["and"] = true, ["or"] = true }
 
 Rules.MIN_LINES = 10
@@ -428,6 +430,53 @@ end
 
 -- Remotes -------------------------------------------------------------------------
 
+-- Functions that change the form of a value but accept anything a cheater sends.
+local function converts(call: Node): boolean
+	local func = strip(call.func)
+	if func.kind == "Name" then
+		return func.name == "tonumber" or func.name == "tostring"
+	end
+	return func.kind == "Member" and func.object.kind == "Name" and CONVERSIONS[`{func.object.name}.{func.name}`] == true
+end
+
+-- True when the parent expression still holds whatever the client sent.
+local function passesOn(node: Node): boolean
+	local parent = node.parent
+	if parent.kind == "Call" then
+		return converts(parent) and table.find(parent.args, node) ~= nil
+	elseif parent.kind == "Binary" then
+		return parent.op == "or" and parent.left == node -- A default value.
+	end
+	return parent.kind == "Paren" or parent.kind == "Member"
+end
+
+local HARMLESS = set("Name Number Constant Member Paren Unary")
+
+-- True for `value = tonumber(value) or 0`, which is not a check.
+local function onlyConverted(param): boolean
+	for _, write in param.writeNodes do
+		local stat = write.parent
+		if stat.kind ~= "Assign" or #stat.targets ~= 1 or #stat.values ~= 1 then
+			return false
+		end
+		local fine = true
+		walk(stat.values[1], function(part)
+			if part.kind == "Call" then
+				fine = fine and converts(part)
+			elseif part.kind == "Binary" then
+				fine = fine and (not COMPARISONS[part.op] or part.op == "and" or part.op == "or")
+			else
+				fine = fine and HARMLESS[part.kind] == true
+			end
+			return not fine
+		end)
+		if not fine then
+			return false
+		end
+	end
+	return true
+end
+
 local function classify(read: Node, params: Set): string
 	local node, parent, calculated = read, read.parent, false
 	while true do
@@ -442,6 +491,10 @@ local function classify(read: Node, params: Set): string
 			calculated = true
 		elseif parent.kind == "Unary" and parent.op == "-" then
 			calculated = true
+		elseif parent.kind == "Call" and converts(parent) and table.find(parent.args, node) then
+			calculated = true
+		elseif parent.kind == "Binary" and parent.op == "or" and parent.left == node then
+			-- A default value.
 		elseif parent.kind ~= "Paren" then
 			break
 		end
@@ -453,10 +506,17 @@ local function classify(read: Node, params: Set): string
 		end
 		return if WRITING_METHODS[parent.name] == table.find(parent.args, node) then "sink" else "check"
 	elseif parent.kind == "Call" and parent.func.kind == "Name" then
+		if not parent.func.binding and (parent.func.name == "loadstring" or parent.func.name == "require") then
+			return "sink"
+		end
 		return if parent.func.name == "print" or parent.func.name == "warn" then "other" else "check"
 	elseif parent.kind == "CompoundAssign" then
 		return if parent.target.kind == "Member" or parent.target.kind == "Index" then "sink" else "other"
 	elseif parent.kind == "Assign" then
+		if #parent.targets == 1 and parent.targets[1].kind == "Name" then
+			local own = parent.targets[1].binding
+			return if own and params[own] then "other" else "check"
+		end
 		local position = table.find(parent.values, node)
 		if not position then
 			return "check"
@@ -540,7 +600,7 @@ local function uncheckedArguments(chunk, functions, emit: Emit)
 		end
 		for index = 2, #handler.params do
 			local param = handler.params[index]
-			if param.writes > 0 then
+			if param.writes > 0 and not onlyConverted(param) then
 				continue
 			end
 			-- Follow constant local aliases of the value.
@@ -548,7 +608,7 @@ local function uncheckedArguments(chunk, functions, emit: Emit)
 			while #pending > 0 do
 				for _, read in table.remove(pending).reads do
 					local node = read
-					while node.parent.kind == "Paren" or node.parent.kind == "Member" do
+					while passesOn(node) do
 						node = node.parent
 					end
 					local alias
@@ -576,11 +636,39 @@ local function uncheckedArguments(chunk, functions, emit: Emit)
 			end
 			if not checked then
 				for _, read in sinks do
-					emit("RA501", read)
+					emit("RA501", read, { scope = handler.line })
 				end
 			end
 		end
 	end
+end
+
+-- The parent argument only costs something when properties follow. UI modifiers are cheap.
+local function configuredLater(call: Node): boolean
+	local class = resolve(call.args[1])
+	if class.kind == "String" and string.sub(class.value, 1, 2) == "UI" then
+		return false
+	end
+	local node = call
+	while node.parent.kind == "Paren" do
+		node = node.parent
+	end
+	if node.parent.kind == "Member" then
+		return node.parent.parent.kind == "Assign"
+	elseif node.parent.kind ~= "LocalStat" then
+		return false
+	end
+	for _, binding in node.parent.locals do
+		if binding.init == call then
+			for _, read in binding.reads do
+				local field = read.parent
+				if field.kind == "Member" and field.parent.kind == "Assign" and table.find(field.parent.targets, field) then
+					return true
+				end
+			end
+		end
+	end
+	return false
 end
 
 local function serverAccess(chunk, changed: Set, emit: Emit)
@@ -671,6 +759,10 @@ function Rules.analyze(chunk, side: string, limit: number, emit: Emit): { number
 	frameRules(chunk, changed, functions, once, emit)
 	serviceListeners(chunk, changed, functions, once, emit)
 	uncheckedArguments(chunk, functions, emit)
+	Hazards.hidden(chunk, changed, emit)
+	Hazards.unsafeLoads(chunk, changed, functions, function(node)
+		emit("RA310", node)
+	end)
 	if side == "client" then
 		serverAccess(chunk, changed, emit)
 	end
@@ -735,7 +827,7 @@ function Rules.analyze(chunk, side: string, limit: number, emit: Emit): { number
 		end
 		if isInstanceNew(call, changed) then
 			local parent = call.args[2]
-			if #call.args == 2 and not (parent.kind == "Constant" and parent.value == "nil") then
+			if #call.args == 2 and not (parent.kind == "Constant" and parent.value == "nil") and configuredLater(call) then
 				emit("RA104", call)
 			end
 			local class = resolve(call.args[1])

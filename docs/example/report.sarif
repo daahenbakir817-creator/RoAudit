@@ -34,6 +34,75 @@
           "ruleId": "RA402"
         },
         {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server/Profiles.server.luau"
+                },
+                "region": {
+                  "startColumn": 16,
+                  "startLine": 9
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "A failed GetAsync is ignored, and the same data store is saved later without a check. Remember that loading failed and do not save for that player. Try again a few times, or ask the player to rejoin. Test it by making the load fail on purpose."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "d80725eaefc2bcb181d027aef9ccb567cedf535af2589cdbd8fe73b5a6b23c17"
+          },
+          "ruleId": "RA310"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "world/Crane/Weld.server.luau"
+                },
+                "region": {
+                  "startColumn": 184,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "This script hides what it does. (code far to the right) Do not play or publish the game yet. Look at the marked line, scroll far to the right, and delete the script unless you know exactly what it does. Then check the rest of that model."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "7eea7a2f7453e36fefeb5b43bd15cbd9b55b25a7d731ed739808a03f74b091da"
+          },
+          "ruleId": "RA502"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "world/Crane/Weld.server.luau"
+                },
+                "region": {
+                  "startColumn": 184,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "This script hides what it does. (disguised call) Do not play or publish the game yet. Look at the marked line, scroll far to the right, and delete the script unless you know exactly what it does. Then check the rest of that model."
+          },
+          "partialFingerprints": {
+            "roaudit/v1": "f7053ba656fb07436f12a02948b2727c8fc5c5fe8e0591b9e62c336c61b6c655"
+          },
+          "ruleId": "RA502"
+        },
+        {
           "level": "warning",
           "locations": [
             {

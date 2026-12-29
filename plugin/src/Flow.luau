@@ -146,7 +146,8 @@ function Flow.discarded(call: Node): boolean
 end
 
 local function nameKey(node: Node): string
-	return `{node.name}#{if node.binding then node.binding.id else 0}`
+	-- Every method has its own "self", which still means the same object.
+	return `{node.name}#{if node.binding and node.name ~= "self" then node.binding.id else 0}`
 end
 
 -- A comparable key for a variable, field or slot, such as self.parts[id].
@@ -304,7 +305,7 @@ end
 
 -- Recognizes code that runs once because it fills the variable that guards it.
 function Flow.guards(changed: Set)
-	local filled, returns = {}, {}
+	local filled, returns, stopped = {}, {}, {}
 
 	local function neverNil(value: Node): boolean
 		value = resolve(value)
@@ -370,10 +371,23 @@ function Flow.guards(changed: Set)
 		end
 		return false
 	end
-	-- Does this branch run only while a place that it fills is empty?
-	local function fillsMissing(stat: Node, block: Node): boolean
+	-- Code after `connection:Disconnect()` in the same block is the last run.
+	local function afterDisconnect(block: Node, child: Node): boolean
+		if stopped[block] == nil then
+			stopped[block] = false
+			for _, stat in block.body do
+				local call = if stat.kind == "CallStat" then stat.call else nil
+				if call and call.kind == "MethodCall" and (call.name == "Disconnect" or call.name == "UnbindFromRenderStep") then
+					stopped[block] = stat
+					break
+				end
+			end
+		end
+		return stopped[block] ~= false and child.first > stopped[block].first
+	end
+	-- Does this branch run only while a place that is filled on the way is empty?
+	local function fillsMissing(stat: Node, block: Node, known: Set): boolean
 		local index = table.find(stat.blocks, block)
-		local known = assigned(block)
 		for i = 1, math.min(index - 1, #stat.conds) do
 			local key = present(stat.conds[i])
 			if key and known[key] then
@@ -402,14 +416,17 @@ function Flow.guards(changed: Set)
 	end
 
 	return function(node: Node): boolean
-		local child, parent = node, node.parent
+		local child, parent, known = node, node.parent, {}
 		while parent and parent.kind ~= "Function" do
 			if parent.kind == "Block" then
-				if afterReturn(parent, child) then
+				if afterReturn(parent, child) or afterDisconnect(parent, child) then
 					return true
 				end
+				for key in assigned(parent) do
+					known[key] = true
+				end
 			elseif parent.kind == "If" and child.kind == "Block" then
-				if fillsMissing(parent, child) then
+				if fillsMissing(parent, child, known) then
 					return true
 				end
 			elseif parent.kind == "Binary" and parent.op == "or" and child == parent.right then

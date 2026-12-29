@@ -35,7 +35,7 @@ def check(browser, capture):
     page.click("#example")
     report = page.frame_locator("iframe")
     report.locator(".issue").first.wait_for()
-    assert report.locator("#total").inner_text() == "15"
+    assert report.locator("#total").inner_text() == "16"
     assert not page.locator("#again").is_visible()  # The example cannot change.
     with page.expect_download() as download:
         page.click("#save")
@@ -49,7 +49,7 @@ def check(browser, capture):
     page.set_input_files("#folder", HARBOR)
     report.locator(".issue").first.wait_for()
     assert page.locator("#title").inner_text() == "Harbor"
-    assert report.locator("#total").inner_text() == "15"
+    assert report.locator("#total").inner_text() == "16"
     page.click("#other")
 
     # A real drop event with a file on the page.

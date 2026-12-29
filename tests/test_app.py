@@ -51,7 +51,7 @@ class AppTests(unittest.TestCase):
         )
         answer = json.loads(body)
         self.assertEqual(response.status, 200)
-        self.assertIn("15 problems · 3 suggestions", answer["summary"])
+        self.assertIn("16 problems · 3 suggestions", answer["summary"])
         self.assertIn("<title>Project report", answer["html"])
         # Code lines are shown on screen and left out of the saved file.
         self.assertIn("InvokeClient(player) then", answer["html"])

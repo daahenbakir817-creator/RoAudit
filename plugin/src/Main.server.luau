@@ -10,6 +10,7 @@ local Session = require("./Session")
 
 local INLINE_SETTING = "ShowInEditor"
 local CALLBACK = "RoAudit"
+
 local toolbar = plugin:CreateToolbar("RoAudit")
 local toggle = toolbar:CreateButton("RoAuditToggle", "Check the scripts of this place for common problems", "", "RoAudit")
 toggle.ClickableWhenViewportHidden = true
@@ -47,6 +48,17 @@ view = Interface.mount(widget, Catalog.rules, inline, {
 	scan = Session.scan,
 	open = Session.open,
 	inline = setInline,
+	ignore = Session.ignore,
+	turnOff = Session.turnOff,
+	showHidden = Session.showHidden,
+})
+Session.configure({
+	get = function(key)
+		return plugin:GetSetting(key)
+	end,
+	set = function(key, value)
+		plugin:SetSetting(key, value)
+	end,
 })
 Session.attach(view)
 view.setStatus("Private: your scripts stay on this computer.")

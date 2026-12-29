@@ -11,6 +11,7 @@ export type Local = {
 	decl: any,
 	reads: { any },
 	writes: number,
+	writeNodes: { any },
 }
 export type Node = any
 export type Chunk = {
@@ -379,7 +380,7 @@ local function parseTokens(source: string, tokens: Tokens, braces: { [number]: n
 
 	local function declare(identifier: string, kind: string, decl: Node?): Local
 		localId += 1
-		local new: Local = { id = localId, name = identifier, kind = kind, init = nil, decl = decl, reads = {}, writes = 0 }
+		local new: Local = { id = localId, name = identifier, kind = kind, init = nil, decl = decl, reads = {}, writes = 0, writeNodes = {} }
 		scopes[#scopes][identifier] = new
 		return new
 	end
@@ -395,6 +396,7 @@ local function parseTokens(source: string, tokens: Tokens, braces: { [number]: n
 	local function markWrite(target: Node, alsoRead: boolean?)
 		if target.kind == "Name" and target.binding then
 			target.binding.writes += 1
+			table.insert(target.binding.writeNodes, target)
 			if not alsoRead then
 				local reads = target.binding.reads
 				local i = #reads

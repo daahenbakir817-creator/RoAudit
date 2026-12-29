@@ -26,6 +26,7 @@ export type Finding = {
 	targetLine: number?,
 	score: number?,
 	subject: string?,
+	scope: number?, -- line of the handler a finding belongs to
 }
 export type Options = {
 	limit: number?,
@@ -36,7 +37,7 @@ export type Options = {
 }
 
 local Engine = {}
-Engine.DEFAULT_LIMIT = 25
+Engine.DEFAULT_LIMIT = 40
 Engine.MAX_BYTES = 2 * 1024 * 1024
 Engine.MIN_COPIES = 3
 
@@ -287,7 +288,8 @@ function Engine.scan(items: { Item }, catalog: { [string]: any }, options: Optio
 			copies[item] = 1
 		end
 		local source = string.gsub(string.gsub(item.source, "\r\n", "\n"), "\r", "\n")
-		local file = { item = item, lines = select(2, string.gsub(source, "\n", "")) + 1, scores = {} }
+		local breaks = select(2, string.gsub(source, "\n", ""))
+		local file = { item = item, lines = if string.sub(source, -1) == "\n" or source == "" then breaks else breaks + 1, scores = {} }
 		table.insert(report.files, file)
 		if #source > Engine.MAX_BYTES then
 			table.insert(report.errors, { item = item, line = 1, message = "The script is larger than 2 MiB" })

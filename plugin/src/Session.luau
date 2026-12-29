@@ -10,12 +10,32 @@ local CONFIDENCE = { high = 1, medium = 2, low = 3 }
 local SEVERITY = {
 	error = Enum.Severity.Error,
 	warning = Enum.Severity.Warning,
-	info = Enum.Severity.Information,
 }
 
 local Session = {}
 local view: any
 local scanning, stopRequested, changedSince = false, false, false
+local last: any -- the latest report, before anything is ignored
+local previous: { [string]: boolean }? -- fingerprints of the scan before
+local statusParts: { string } = {}
+
+-- Choices are kept by the plugin and never written into the place.
+local store = { get = function(_: string): any return nil end, set = function(_: string, _: any) end }
+local OFF, IGNORED = "ChecksOff", "Ignored"
+
+function Session.configure(settings: any)
+	store = settings
+end
+
+local function placeKey(): string
+	return if game.PlaceId ~= 0 then tostring(game.PlaceId) else game.Name
+end
+local function checksOff(): { [string]: boolean }
+	return store.get(OFF) or {}
+end
+local function ignoredHere(): { [string]: boolean }
+	return (store.get(IGNORED) or {})[placeKey()] or {}
+end
 
 function Session.attach(panel: any)
 	view = panel
@@ -62,7 +82,7 @@ local function group(report): { any }
 	for _, finding in report.findings do
 		local path = displayPath(finding.item.names)
 		local target = if finding.target then displayPath(finding.target.names) else ""
-		local key = `{finding.rule}\0{path}\0{target}`
+		local key = `{finding.rule}\0{path}\0{target}\0{finding.scope or 0}`
 		local existing = byKey[key]
 		if existing and existing.findings[1].item == finding.item then
 			table.insert(existing.findings, finding)
@@ -72,6 +92,8 @@ local function group(report): { any }
 		local detail = finding.subject or ""
 		if finding.score then
 			detail = `score {finding.score}`
+		elseif finding.isNew then
+			detail = if detail == "" then "new" else detail .. "  ·  new"
 		elseif target ~= "" then
 			detail = `see {target}{if finding.targetLine then ":" .. finding.targetLine else ""}`
 		end
@@ -102,6 +124,85 @@ local function group(report): { any }
 		return a.id < b.id
 	end)
 	return groups
+end
+
+-- Remember a finding by its text, so it stays ignored when lines above it change.
+local function addContext(report)
+	local seen, lines = {}, {}
+	for _, finding in report.findings do
+		local item = finding.item
+		lines[item] = lines[item] or string.split((string.gsub(item.source, "\r\n", "\n")), "\n")
+		local own = lines[item][finding.line] or ""
+		local key = `{finding.rule}|{displayPath(item.names)}|{string.sub(string.gsub(own, "%s+", " "), 1, 120)}`
+		seen[key] = (seen[key] or 0) + 1
+		finding.fingerprint = `{key}|{seen[key]}`
+		finding.code = {}
+		for number = math.max(1, finding.line - 2), math.min(#lines[item], finding.line + 2) do
+			-- Hidden code sits behind long gaps, so shorten those instead of cutting it off.
+			local text = string.gsub(lines[item][number], "[ \t]+", function(gap)
+				return if #gap >= 60 then " [many spaces] " else string.gsub(gap, "\t", "    ")
+			end)
+			table.insert(finding.code, { number = number, text = string.sub(text, 1, 200) })
+		end
+	end
+end
+
+-- Draw the latest report again with the current choices.
+function Session.refresh()
+	if not last then
+		return
+	end
+	local off, ignored = checksOff(), ignoredHere()
+	local visible = table.clone(last)
+	visible.findings = {}
+	visible.totals = { error = 0, warning = 0, info = 0 }
+	local hidden, fresh, current = 0, 0, {}
+	for _, finding in last.findings do
+		if off[finding.rule] or ignored[finding.fingerprint] then
+			hidden += 1
+			continue
+		end
+		current[finding.fingerprint] = true
+		finding.isNew = previous ~= nil and not previous[finding.fingerprint]
+		fresh += if finding.isNew then 1 else 0
+		table.insert(visible.findings, finding)
+		visible.totals[Catalog.rules[finding.rule].severity] += 1
+	end
+	visible.hidden = hidden
+	local parts = table.clone(statusParts)
+	if previous then
+		local gone = 0
+		for fingerprint in previous do
+			gone += if current[fingerprint] or ignored[fingerprint] then 0 else 1
+		end
+		table.insert(parts, 1, `{fresh} new, {gone} gone since the last scan`)
+	end
+	view.show(visible, group(visible))
+	view.setStatus((if last.stopped then "Stopped early. " else "") .. table.concat(parts, "  ·  "))
+end
+
+function Session.ignore(item)
+	local all = store.get(IGNORED) or {}
+	local here = all[placeKey()] or {}
+	for _, finding in item.findings do
+		here[finding.fingerprint] = true
+	end
+	all[placeKey()] = here
+	store.set(IGNORED, all)
+	Session.refresh()
+end
+function Session.turnOff(rule: string)
+	local off = checksOff()
+	off[rule] = true
+	store.set(OFF, off)
+	Session.refresh()
+end
+function Session.showHidden()
+	store.set(OFF, {})
+	local all = store.get(IGNORED) or {}
+	all[placeKey()] = nil
+	store.set(IGNORED, all)
+	Session.refresh()
 end
 
 function Session.scan()
@@ -135,11 +236,7 @@ function Session.scan()
 				return stopRequested
 			end,
 		})
-		local totals = { error = 0, warning = 0, info = 0 }
-		for _, finding in report.findings do
-			totals[Catalog.rules[finding.rule].severity] += 1
-		end
-		report.totals = totals
+		addContext(report)
 		local lines = 0
 		for _, file in report.files do
 			lines += file.lines
@@ -154,9 +251,16 @@ function Session.scan()
 		if report.suppressed > 0 then
 			table.insert(parts, `{report.suppressed} ignored by comment`)
 		end
+		previous = nil
+		if last and not last.stopped and not report.stopped then
+			previous = {}
+			for _, finding in last.findings do
+				previous[finding.fingerprint] = true
+			end
+		end
+		last, statusParts = report, parts
 		Session.hasReport = true
-		view.show(report, group(report))
-		view.setStatus((if report.stopped then "Stopped early. " else "") .. table.concat(parts, "  ·  "))
+		Session.refresh()
 	end)
 	scanning = false
 	if not ok then
@@ -171,10 +275,6 @@ function Session.open(finding)
 		view.setStatus(problem)
 	end
 end
-
--- Findings inside the script editor ------------------------------------------------
-
-local cache = setmetatable({}, { __mode = "k" })
 
 -- The answer Studio expects from a Script Analysis callback. Must not yield.
 function Session.diagnose(request)
@@ -193,8 +293,12 @@ function Session.diagnose(request)
 	local response = { diagnostics = {} }
 	local reviewed, report = pcall(Engine.scan, { item }, Catalog.rules, { rooted = true })
 	if reviewed then
+		local off = checksOff()
 		for _, finding in report.findings do
 			local rule = Catalog.rules[finding.rule]
+			if off[finding.rule] or rule.severity == "info" then
+				continue -- Studio already has its own small hints.
+			end
 			local stop = { line = finding.endLine, character = finding.endColumn + 1 }
 			if finding.endLine > finding.line then
 				stop = { line = finding.line, character = 1000 }
@@ -202,7 +306,7 @@ function Session.diagnose(request)
 			table.insert(response.diagnostics, {
 				range = { start = { line = finding.line, character = finding.column }, ["end"] = stop },
 				code = finding.rule,
-				message = `RoAudit: {rule.description} {rule.fix}`,
+				message = `{rule.name}. {rule.explanation} Try: {rule.fix} (RoAudit)`,
 				severity = SEVERITY[rule.severity],
 			})
 		end
