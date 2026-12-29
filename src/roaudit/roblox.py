@@ -154,6 +154,24 @@ RULES = {
         limitation="Only exact copies of at least 10 lines and 80 tokens are found. Identical text can "
         "still refer to different variables outside the function.",
     ),
+    "RA404": _rule(
+        "Script copied into many places",
+        "Structure",
+        "info",
+        "high",
+        "medium",
+        description="The place file contains the same script several times.",
+        explanation="Every copy runs separately and must be fixed separately. Forgotten copies are a "
+        "common source of bugs that seem to come back.",
+        fix="Keep one script. Give the objects a tag and let that script handle every tagged object "
+        "through CollectionService.",
+        before="-- The same Script inside every coin\nscript.Parent.Touched:Connect(collect)",
+        after='-- One Script\nlocal coins = game:GetService("CollectionService")\n'
+        'for _, coin in coins:GetTagged("Coin") do\n    watch(coin)\nend\n'
+        'coins:GetInstanceAddedSignal("Coin"):Connect(watch)',
+        limitation="Only identical text in place and model files is compared. Copies that ship inside "
+        "independent models can be intentional.",
+    ),
     "RA501": _rule(
         "Unchecked value from a client",
         "Security",
@@ -176,7 +194,7 @@ RULES = {
 }
 
 #: Rules whose result depends on more than one file.
-PROJECT_WIDE = {"RA308", "RA402", "RA403"}
+PROJECT_WIDE = {"RA308", "RA402", "RA403", "RA404"}
 
 _REPEATING = {
     "PlayerAdded", "PlayerRemoving", "CharacterAdded", "CharacterRemoving", "ChildAdded", "ChildRemoved",
@@ -225,7 +243,7 @@ MIN_LINES, MIN_TOKENS = 10, 80
 def is_client(path: str, location: tuple[str, ...] | None) -> bool:
     """Decide from the script suffix first, then from the outermost known container."""
     stem = PurePosixPath(path).stem
-    if stem.endswith((".client", ".server")):
+    if stem.endswith((".client", ".server", ".plugin")):
         return stem.endswith(".client")
     parts = location if location is not None else PurePosixPath(path).parent.parts
     for part in parts:

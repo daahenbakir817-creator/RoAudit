@@ -1,4 +1,4 @@
-# Explicitly pass --config examples/roaudit.toml to use these settings.
+# Explicitly pass --config examples/settings.example.toml to use these settings.
 ignore = ["vendor/*", "*.spec.luau"]
 max_complexity = 15
 include_packages = false

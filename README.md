@@ -45,7 +45,7 @@ It finds `default.project.json` and `roaudit.toml` by itself and tells you when 
 | Resources | [RA201](docs/rules.md#ra201) listener added every frame · [RA202](docs/rules.md#ra202) service listener added for every player or event |
 | Security | [RA501](docs/rules.md#ra501) remote handler acts on an unchecked client value |
 | Data | [RA307](docs/rules.md#ra307) data store request without error handling · [RA308](docs/rules.md#ra308) competing `ProcessReceipt` callbacks |
-| Structure | [RA401](docs/rules.md#ra401) circular `require` · [RA402](docs/rules.md#ra402) client code reading a server-only container |
+| Structure | [RA401](docs/rules.md#ra401) circular `require` · [RA402](docs/rules.md#ra402) client code reading a server-only container · [RA404](docs/rules.md#ra404) one script copied into many objects |
 | Performance | [RA101](docs/rules.md#ra101) tree traversal every frame · [RA102](docs/rules.md#ra102) instances created every frame · [RA103](docs/rules.md#ra103) `table.remove(list, 1)` in a loop · [RA104](docs/rules.md#ra104) parent passed to `Instance.new` |
 | Roblox | [RA301](docs/rules.md#ra301) legacy `wait`, `spawn`, `delay` · [RA304](docs/rules.md#ra304) yield in a render callback · [RA305](docs/rules.md#ra305) unchecked `WaitForChild` timeout · [RA306](docs/rules.md#ra306) `InvokeClient` · [RA309](docs/rules.md#ra309) deprecated APIs |
 | Quality | [RA302](docs/rules.md#ra302) complex function · [RA303](docs/rules.md#ra303) repeated table key · [RA403](docs/rules.md#ra403) duplicated function |

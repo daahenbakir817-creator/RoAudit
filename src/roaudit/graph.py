@@ -38,7 +38,11 @@ def mounts(project: Path, root: Path) -> list:
         or project.stat().st_size > 2_000_000
     ):
         raise ValueError("use a regular Rojo project file in the scan root (up to 2 MB)")
-    data = json.loads(project.read_text(encoding="utf-8-sig"))
+    return parse_mounts(project.read_bytes())
+
+
+def parse_mounts(text: bytes) -> list:
+    data = json.loads(text.decode("utf-8-sig"))
     if not isinstance(data, dict) or not isinstance(data.get("tree"), dict):
         raise ValueError("expected a Rojo tree object")
     result = []
@@ -62,10 +66,16 @@ def mounts(project: Path, root: Path) -> list:
 
 
 class Index:
-    def __init__(self, inputs: list[str], mappings: list | None):
+    def __init__(self, inputs: list[str], mappings: list | None, known: dict | None = None, rooted=True):
+        """Place files pass their real instance names as known. A model file has no game root."""
         self.by_path = {}
         self.modules = defaultdict(list)
-        self.mapped = mappings is not None
+        self.mapped = mappings is not None or (known is not None and rooted)
+        for path, names in (known or {}).items():
+            self.by_path[path] = names
+            self.modules[names].append(path)
+        if known is not None:
+            return
         for path in inputs:
             parts = PurePosixPath(path).parts
             if mappings is None:
@@ -83,14 +93,16 @@ class Index:
 
     def target(self, path, expr, changed):
         origin = self.by_path.get(path)
-        if origin is None or len(self.modules[origin]) != 1:
+        if origin is None:
             return None
+        if len(self.modules[origin]) != 1:
+            origin = None  # Twins share a name, so only absolute paths are certain.
         key = self._key(origin, expr, changed, 0)
         choices = self.modules.get(key, [])
         if len(choices) != 1:
             return None
         name = choices[0]
-        if name not in self.by_path or PurePosixPath(name).stem.endswith((".server", ".client")):
+        if name not in self.by_path or PurePosixPath(name).stem.endswith((".server", ".client", ".plugin")):
             return None
         return name
 
@@ -108,9 +120,11 @@ class Index:
                     return origin
                 if expr.name == "game" and self.mapped:
                     return ()
+                if expr.name in ("workspace", "Workspace") and self.mapped:
+                    return ("Workspace",)
         if isinstance(expr, n.String):
             raw = expr.value
-            if raw.startswith("@self/"):
+            if raw.startswith("@self/") and origin is not None:
                 key, raw = origin, raw[6:]
             elif raw.startswith("@game/") and self.mapped:
                 key, raw = (), raw[6:]

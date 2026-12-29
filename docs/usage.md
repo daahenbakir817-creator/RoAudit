@@ -7,7 +7,7 @@ roaudit --version
 roaudit rules
 roaudit rules RA305
 roaudit scan examples/Harbor/client/Board.client.lua
-roaudit scan examples/Harbor --project examples/Harbor/default.project.json --config examples/roaudit.toml --html report.html --json snapshot.json --markdown report.md --sarif report.sarif
+roaudit scan examples/Harbor --project examples/Harbor/default.project.json --config examples/settings.example.toml --html report.html --json snapshot.json --markdown report.md --sarif report.sarif
 ```
 
 ## Options

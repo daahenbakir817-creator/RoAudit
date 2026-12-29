@@ -34,12 +34,18 @@ def display_path(value, markdown=False):
     return "./" + path if path.startswith("::") else path
 
 
+def labels(data):
+    """Instance paths by report path, for scripts from place and model files."""
+    return {item["path"]: item["instance"] for item in data["files"] if "instance" in item}
+
+
 def detail(entry, data, markdown=False):
     if "score" in entry:
         return f" (score {entry['score']}, limit {data['max_complexity']})"
     if "target" in entry:
         line = f":{entry['target_line']}" if "target_line" in entry else ""
-        return " → " + display_path(entry["target"], markdown) + line
+        target = labels(data).get(entry["target"], entry["target"])
+        return " → " + display_path(target, markdown) + line
     if "subject" in entry:
         return f" ({entry['subject']})"
     return ""
@@ -47,11 +53,12 @@ def detail(entry, data, markdown=False):
 
 def readable(data, markdown=False, only_new=False):
     lines = ["# RoAudit" if markdown else "RoAudit", "", summary(data), ""]
+    names = labels(data)
     for entry in data["errors"] + data["findings"] + data["resolved"] + data["unverified"]:
         rule = data["rules"].get(entry.get("rule"))
         if rule and only_new and entry["status"] != "new":
             continue
-        path = display_path(entry["path"], markdown)
+        path = display_path(names.get(entry["path"], entry["path"]), markdown)
         loc = f"{path}:{entry['line']}:{entry['column']}"
         if rule:
             label = f"{entry['rule']} {rule['severity']} ({rule['confidence']})"
@@ -72,7 +79,15 @@ def github(data, only_new, prefix):
         text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
         return text.replace(":", "%3A").replace(",", "%2C") if prop else text
 
+    names = labels(data)
+
     def line(level, entry, title, message):
+        if data.get("container"):
+            # The script exists only inside this file, so name it in the message.
+            shown = display_path(names.get(entry["path"], entry["path"]))
+            place = f"file={clean(display_path(prefix + data['container']), True)}"
+            message = f"{shown}:{entry['line']} {message}"
+            return f"::{level} {place},title={clean(title, True)}::{clean(message)}"
         place = f"file={clean(display_path(prefix + entry['path']), True)},line={entry['line']},col={entry['column']}"
         return f"::{level} {place},title={clean(title, True)}::{clean(message)}"
 
@@ -91,7 +106,18 @@ def sarif(data, only_new, prefix=""):
     catalog = data["rules"]
     levels = {"warning": "warning", "info": "note", "error": "error"}
 
+    names = labels(data)
+
     def location(f):
+        if data.get("container"):
+            uri = quote(prefix + data["container"], errors="surrogatepass")
+            shown = f"{display_path(names.get(f['path'], f['path']))}:{f['line']}:{f['column']}"
+            return [
+                {
+                    "physicalLocation": {"artifactLocation": {"uri": uri}},
+                    "logicalLocations": [{"fullyQualifiedName": shown}],
+                }
+            ]
         return [
             {
                 "physicalLocation": {

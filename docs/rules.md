@@ -24,6 +24,7 @@ examples. They illustrate a change to review, never a patch to apply blindly.
 | [RA401](#ra401) | Circular module dependency | Warning | Medium | Medium |
 | [RA402](#ra402) | Client code reads a server-only container | Error | High | Small |
 | [RA403](#ra403) | Duplicated function body | Info | High | Medium |
+| [RA404](#ra404) | Script copied into many places | Info | High | Medium |
 | [RA501](#ra501) | Unchecked value from a client | Warning | Medium | Small |
 
 **Severity** helps prioritize review. **High confidence** means RoAudit can
@@ -284,6 +285,14 @@ modules are not reported. One finding is shown per service and file.
 the same code, ignoring comments and whitespace. Only functions of at least 10
 lines and 80 tokens count. The finding points to the first copy. Copies in
 separate places of one experience can be intentional.
+
+## RA404
+
+**Script copied into many places.** A place or model file contains the same script
+three times or more, for example one inside every coin. Each copy runs separately
+and must be fixed separately. A single script can handle all tagged objects through
+[CollectionService](https://create.roblox.com/docs/reference/engine/classes/CollectionService).
+RoAudit reviews the first copy only, so its other findings appear once.
 
 ## RA501
 

@@ -1,0 +1,166 @@
+<roblox version="4">
+  <Item class="ReplicatedStorage" referent="RBX0">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="RBX1">
+      <Properties>
+        <string name="Name">Harbor</string>
+      </Properties>
+      <Item class="ModuleScript" referent="RBX2">
+        <Properties>
+          <string name="Name">Berths</string>
+          <ProtectedString name="Source"><![CDATA[local schedule = require(script.Parent.Schedule)
+
+return function(boat)
+    return schedule[boat]
+end
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX3">
+        <Properties>
+          <string name="Name">Palette</string>
+          <ProtectedString name="Source"><![CDATA[return {
+    idle = Color3.fromRGB(90, 160, 240),
+    active = Color3.fromRGB(244, 202, 102),
+    idle = Color3.fromRGB(64, 210, 178),
+}
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX4">
+        <Properties>
+          <string name="Name">Schedule</string>
+          <ProtectedString name="Source"><![CDATA[local berths = require("./Berths")
+return { free = berths }
+]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="RBX5">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="Folder" referent="RBX6">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="RBX7">
+        <Properties>
+          <string name="Name">Beacon</string>
+          <ProtectedString name="Source"><![CDATA[-- Synthetic review fixture. Inspect this example without running it.
+local RunService = game:GetService("RunService")
+local docks = workspace:WaitForChild("Docks")
+local shared = game:GetService("ReplicatedStorage"):WaitForChild("Harbor")
+local palette = require(shared.Palette)
+
+RunService.PreRender:Connect(function()
+    for _, item in docks:GetDescendants() do
+        if item:IsA("BasePart") then
+            item.Color = palette.idle
+        end
+    end
+    local wake = Instance.new("Part")
+    wake.Parent = docks
+    docks.ChildAdded:Connect(function(child)
+        print(child.Name)
+    end)
+    local marker = docks:WaitForChild("Beacon")
+    marker.Transparency = 0.3
+end)
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="LocalScript" referent="RBX8">
+        <Properties>
+          <string name="Name">Board</string>
+          <ProtectedString name="Source"><![CDATA[local status = workspace:WaitForChild("Board", 3):FindFirstChild("Status")
+if status then
+    wait(0.5)
+    print(status.Name)
+end
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="LocalScript" referent="RBX9">
+        <Properties>
+          <string name="Name">Manifest</string>
+          <ProtectedString name="Source"><![CDATA[local ServerStorage = game:GetService("ServerStorage")
+local manifest = ServerStorage:WaitForChild("Manifest")
+
+print(manifest.Name)
+]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="RBX10">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Script" referent="RBX11">
+      <Properties>
+        <string name="Name">Arrivals</string>
+        <ProtectedString name="Source"><![CDATA[local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local DataStoreService = game:GetService("DataStoreService")
+
+local cargo = DataStoreService:GetDataStore("Cargo")
+
+Players.PlayerAdded:Connect(function(player)
+    local crates = cargo:GetAsync(player.UserId)
+    player:SetAttribute("Crates", crates)
+    RunService.Heartbeat:Connect(function(delta)
+        player:SetAttribute("Docked", player:GetAttribute("Docked") + delta)
+    end)
+end)
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Script" referent="RBX12">
+      <Properties>
+        <string name="Name">Queue</string>
+        <ProtectedString name="Source"><![CDATA[local jobs = { "unload", "inspect", "depart" }
+while #jobs > 0 do
+    local nextJob = table.remove(jobs, 1)
+    print(nextJob)
+end
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Script" referent="RBX13">
+      <Properties>
+        <string name="Name">Tide</string>
+        <ProtectedString name="Source"><![CDATA[local function tide(hour: number): string
+    if hour < 6 then
+        return "rising"
+    elseif hour < 12 then
+        return "high"
+    end
+    return "falling"
+end
+
+print(tide(10))
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Script" referent="RBX14">
+      <Properties>
+        <string name="Name">Trade</string>
+        <ProtectedString name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local sell = ReplicatedStorage.Remotes.Sell
+local confirm = ReplicatedStorage.Remotes.Confirm
+
+sell.OnServerEvent:Connect(function(player, crate, price)
+    if confirm:InvokeClient(player) then
+        player.leaderstats.Coins.Value += price
+        crate:Destroy()
+    end
+end)
+]]></ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

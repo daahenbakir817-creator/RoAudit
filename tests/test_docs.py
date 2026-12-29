@@ -18,13 +18,14 @@ class DocumentationTests(unittest.TestCase):
         readme = (ROOT / "README.md").read_text("utf-8")
         for code, rule in CATALOG.items():
             with self.subTest(rule=code):
-                self.assertIn(f"\n## {code}\n", text)
-                self.assertIn(f"docs/rules.md#{code.lower()}", readme)
+                self.assertTrue(f"\n## {code}\n" in text, "missing section")
+                self.assertTrue(f"docs/rules.md#{code.lower()}" in readme, "missing in README")
                 labels = [
                     rule["name"],
                     *(rule[k].capitalize() for k in ("severity", "confidence", "effort")),
                 ]
-                self.assertIn(f"| [{code}](#{code.lower()}) | " + " | ".join(labels) + " |", text)
+                row = f"| [{code}](#{code.lower()}) | " + " | ".join(labels) + " |"
+                self.assertTrue(row in text, "table row: " + row)
         self.assertEqual(set(re.findall(r"^## (RA\d+)$", text, re.M)), set(CATALOG))
 
     def test_local_links_exist(self):

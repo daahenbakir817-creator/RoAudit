@@ -5,50 +5,40 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import stat
 import tomllib
 from collections import Counter
-from fnmatch import fnmatchcase
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from . import __version__, graph, roblox, rules
+from . import __version__, graph, place, roblox, rules, sources
+from .sources import linked, problem
 from .syntax import LuauSyntaxError, parse
 from .syntax import nodes as n
 
 CATALOG = dict(sorted({**rules.RULES, **roblox.RULES, "RA401": graph.CYCLE}.items()))
-DEFAULT_EXCLUDES = {
-    ".git",
-    ".hg",
-    ".svn",
-    ".venv",
-    "node_modules",
-    "__pycache__",
-}
-#: Folders filled by Wally and pesde. Scanned only with include_packages.
-PACKAGE_FOLDERS = {
-    "Packages",
-    "DevPackages",
-    "ServerPackages",
-    "luau_packages",
-    "lune_packages",
-    "roblox_packages",
-    "roblox_server_packages",
-}
 LEVELS = {"info": 1, "warning": 2, "error": 3}
 MAX_BYTES = 2 * 1024 * 1024
+DEFAULT_COMPLEXITY = 15
+#: A script copied at least this often in a place file is reported.
+MIN_COPIES = 3
 SUPPRESS = re.compile(r"--\s*roaudit-ignore-next-line\s+(RA\d{3})\s+--\s*(\S.*)")
 
 
-def settings(path=None):
-    data = {}
-    if path:
-        if not path.is_file() or path.stat().st_size > 65536 or linked(path):
-            raise ValueError("configuration must be a regular file up to 64 KiB")
-        data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
+@dataclass
+class Settings:
+    ignore: list = field(default_factory=list)
+    limit: int = DEFAULT_COMPLEXITY
+    packages: bool = False
+    overrides: dict = field(default_factory=dict)
+
+
+def settings(text=None):
+    """Validate the contents of a settings file."""
+    data = tomllib.loads(text) if text else {}
     if data.keys() - {"ignore", "max_complexity", "rules", "include_packages"}:
         raise ValueError("unknown configuration key")
     ignore = data.get("ignore", [])
-    limit = data.get("max_complexity", 15)
+    limit = data.get("max_complexity", DEFAULT_COMPLEXITY)
     packages = data.get("include_packages", False)
     overrides = data.get("rules", {})
     if not isinstance(ignore, list) or not all(isinstance(s, str) and s for s in ignore):
@@ -60,60 +50,38 @@ def settings(path=None):
         for key, val in overrides.items()
     ):
         raise ValueError("invalid rule ID or severity in [rules]")
-    return ignore, limit, packages, overrides
+    return Settings(ignore, limit, packages, overrides)
 
 
-def discover_inputs(root):
-    """Find the conventional settings and Rojo files in a scan root."""
-    config = root / "roaudit.toml"
-    project = root / "default.project.json"
-    if not project.is_file():
-        others = sorted(root.glob("*.project.json"))
-        project = others[0] if len(others) == 1 else None
-    return (config if config.is_file() else None), project
+def _settings_text(path):
+    if not path.is_file() or path.stat().st_size > 65536 or linked(path):
+        raise ValueError("configuration must be a regular file up to 64 KiB")
+    return path.read_text(encoding="utf-8-sig")
+
+
+def _project_name(names):
+    """Choose the conventional Rojo project, or the only one."""
+    projects = sorted(name for name in names if name.endswith(".project.json"))
+    if "default.project.json" in projects:
+        return "default.project.json"
+    return projects[0] if len(projects) == 1 else None
+
+
+def _optional_mapping(name, load, notes):
+    """Use a project nobody asked for only when it works, so it never blocks a scan."""
+    shown = ascii(name)[1:-1]
+    try:
+        mapping = load()
+        notes.append(f"Using Rojo project {shown}")
+        return mapping
+    except (ValueError, OSError) as exc:
+        reason = "invalid JSON" if isinstance(exc, json.JSONDecodeError) else exc
+        notes.append(f"Ignoring {shown}: {reason}")
+        return None
 
 
 def digest(*parts):
     return hashlib.sha256(json.dumps(parts, ensure_ascii=True).encode()).hexdigest()
-
-
-def linked(path):
-    meta = path.lstat()
-    return stat.S_ISLNK(meta.st_mode) or bool(getattr(meta, "st_file_attributes", 0) & 0x400)
-
-
-def discover(root, single, ignore, packages, errors):
-    result = []
-    excluded = DEFAULT_EXCLUDES if packages else DEFAULT_EXCLUDES | PACKAGE_FOLDERS
-    pending = [root]
-    while pending:
-        parent = pending.pop()
-        try:
-            entries = [single] if single else sorted(parent.iterdir())
-        except OSError:
-            errors.append(problem(parent.relative_to(root).as_posix(), "Cannot list directory"))
-            continue
-        for path in entries:
-            rel = path.relative_to(root).as_posix()
-            try:
-                if not single and (
-                    path.name in excluded
-                    or any(fnmatchcase(rel, pat) or fnmatchcase(rel + "/", pat) for pat in ignore)
-                ):
-                    continue
-                if linked(path):
-                    continue
-                if path.is_dir():
-                    pending.append(path)
-                elif path.suffix in (".lua", ".luau") and path.is_file():
-                    result.append(rel)
-            except OSError:
-                errors.append(problem(rel, "Cannot inspect file"))
-    return sorted(result)
-
-
-def problem(path, message, line=1, column=1):
-    return dict(path=path, message=message, line=line, column=column)
 
 
 def suppressions(chunk, path, errors):
@@ -132,16 +100,24 @@ def suppressions(chunk, path, errors):
     return ignored
 
 
-def _scan_file(root, item, report, ignored, index, limit, emit, shared):
+def _scan_file(source, item, report, ignored, index, limit, emit, shared):
     path = item["path"]
     try:
-        with (root / path).open("rb") as stream:
-            raw = stream.read(MAX_BYTES + 1)
+        raw = source.load()
         if len(raw) > MAX_BYTES:
             report["errors"].append(problem(path, "File exceeds 2 MiB limit"))
             return
-        text = raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+        text = raw.decode("utf-8-sig") if isinstance(raw, bytes) else raw
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
         item["lines"] = text.count("\n") + int(bool(text) and not text.endswith("\n"))
+        if source.names is not None:
+            # Studio places often hold many copies of one script. Review the first only.
+            key = text, path.rpartition("/")[2].split(".")[1:]
+            first = shared["texts"].setdefault(hashlib.sha256(repr(key).encode()).digest(), item)
+            if first is not item:
+                item["parsed"] = first["parsed"]
+                first["copies"] = first.get("copies", 1) + 1
+                return
         chunk = parse(text)
     except LuauSyntaxError as exc:
         # The parser's raw error may contain a private token.
@@ -219,30 +195,68 @@ def _duplicates(entries, emit):
 
 
 def scan(location, *, config=None, project=None, baseline=None, discover_files=False, notes=None):
-    """Scan a folder or file. With discover_files, use conventional inputs not passed explicitly."""
+    """Scan a folder, a Luau file, or a Roblox place or model file.
+
+    With discover_files, conventional inputs are used when they are not passed explicitly.
+    """
     location = Path(location)
     if not location.exists() or linked(location):
         raise ValueError("scan target must exist and cannot be a link or junction")
     location = location.resolve()
     single = location if location.is_file() else None
     root = single.parent if single else location
-    if single and single.suffix not in (".lua", ".luau"):
-        raise ValueError("pass a folder or a .lua or .luau file")
+    is_place = single is not None and place.is_place(single)
+    if single and not is_place and single.suffix not in sources.LUAU:
+        raise ValueError("pass a folder, a .lua or .luau file, or a .rbxlx, .rbxl, .rbxmx or .rbxm file")
+    if is_place and project:
+        raise ValueError("a place or model file already contains its structure and needs no Rojo project")
     notes = [] if notes is None else notes
-    found_config, found_project = discover_inputs(root) if discover_files else (None, None)
-    if config is None and found_config:
-        config = found_config
+    if config is None and discover_files and (root / "roaudit.toml").is_file():
+        config = root / "roaudit.toml"
         notes.append(f"Using settings from {config.name}")
-    ignore, limit, packages, overrides = settings(config or None)
+    options = settings(_settings_text(config) if config else None)
     mapping = graph.mounts(project, root) if project else None
-    if project is None and found_project:
-        # An unsupported project was not asked for, so it must not block the scan.
-        try:
-            mapping = graph.mounts(found_project, root)
-            notes.append(f"Using Rojo project {ascii(found_project.name)[1:-1]}")
-        except (ValueError, OSError) as exc:
-            reason = "invalid JSON" if isinstance(exc, json.JSONDecodeError) else exc
-            notes.append(f"Ignoring {ascii(found_project.name)[1:-1]}: {reason}")
+    if project is None and discover_files and not is_place:
+        name = _project_name(path.name for path in root.iterdir() if path.is_file())
+        if name:
+            mapping = _optional_mapping(name, lambda: graph.mounts(root / name, root), notes)
+    errors = []
+    if is_place:
+        scripts = place.read(single)
+        found = sources.from_scripts(scripts, options.ignore, options.packages, errors)
+    else:
+        found = sources.folder(root, single, options.ignore, options.packages, errors, MAX_BYTES)
+    container = single.name if is_place else None
+    report, ignored = _review(found, options, mapping, errors, container)
+    if baseline:
+        compare(report, baseline, ignored)
+    return report
+
+
+def scan_files(files, notes=None):
+    """Scan files held in memory: one place or model file, or a set of relative paths."""
+    notes = [] if notes is None else notes
+    errors, container = [], None
+    config = files.get("roaudit.toml")
+    options = settings(config.decode("utf-8-sig") if config else None)
+    if config:
+        notes.append("Using settings from roaudit.toml")
+    places = [name for name in files if place.is_place(PurePosixPath(name))]
+    mapping = None
+    if len(places) == 1 and not any(name.endswith(sources.LUAU) for name in files):
+        container = PurePosixPath(places[0]).name
+        scripts = place.parse(files[places[0]], PurePosixPath(container).suffix.lower())
+        found = sources.from_scripts(scripts, options.ignore, options.packages, errors)
+    else:
+        name = _project_name(name for name in files if "/" not in name)
+        if name:
+            mapping = _optional_mapping(name, lambda: graph.parse_mounts(files[name]), notes)
+        found = sources.in_memory(files, options.ignore, options.packages, errors)
+    return _review(found, options, mapping, errors, container)[0]
+
+
+def _review(found, options, mapping, errors, container):
+    limit, overrides = options.limit, options.overrides
     catalog = {
         code: {**rule, "severity": overrides.get(code, rule["severity"])} for code, rule in CATALOG.items()
     }
@@ -258,7 +272,7 @@ def scan(location, *, config=None, project=None, baseline=None, discover_files=F
         resolved=[],
         unverified=[],
         rules=catalog,
-        errors=[],
+        errors=errors,
         edges=[],
         suppressed=0,
         unresolved=0,
@@ -266,12 +280,13 @@ def scan(location, *, config=None, project=None, baseline=None, discover_files=F
         max_complexity=limit,
         project=digest(mapping),
     )
-    paths = discover(root, single, ignore, packages, report["errors"])
-    if not paths and not report["errors"]:
-        report["errors"].append(problem(".", "No Lua or Luau sources found"))
-    index = graph.Index(paths, mapping)
+    if container:
+        report["container"] = container
+    known = {source.path: source.names for source in found} if container else None
+    is_model = container is not None and container.lower().endswith((".rbxm", ".rbxmx"))
+    index = graph.Index([source.path for source in found], mapping, known, rooted=not is_model)
     ignored, occurrences = set(), Counter()
-    shared = {"receipts": [], "bodies": []}
+    shared = {"receipts": [], "bodies": [], "texts": {}}
 
     def emit(code, path, line, column, anchor, **detail):
         if code in disabled:
@@ -293,10 +308,15 @@ def scan(location, *, config=None, project=None, baseline=None, discover_files=F
             )
         )
 
-    for path in paths:
-        item = dict(path=path, lines=0, complexities=[], parsed=False)
+    for source in found:
+        item = dict(path=source.path, lines=0, complexities=[], parsed=False)
+        if source.names is not None:
+            item["instance"] = sources.instance_path(source.names)
         report["files"].append(item)
-        _scan_file(root, item, report, ignored, index, limit, emit, shared)
+        _scan_file(source, item, report, ignored, index, limit, emit, shared)
+    for item in report["files"]:
+        if item.get("copies", 1) >= MIN_COPIES and item["lines"] > 1:
+            emit("RA404", item["path"], 1, 1, "copies", subject=f"{item['copies']} copies")
     if len({path for path, _, _ in shared["receipts"]}) > 1:
         for path, line, column in shared["receipts"]:
             emit("RA308", path, line, column, "ProcessReceipt")
@@ -312,9 +332,7 @@ def scan(location, *, config=None, project=None, baseline=None, discover_files=F
             f["rule"],
         )
     )
-    if baseline:
-        compare(report, baseline, ignored)
-    return report
+    return report, ignored
 
 
 def valid_path(s):

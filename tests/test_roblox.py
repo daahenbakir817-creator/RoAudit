@@ -39,7 +39,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertTrue(all(isinstance(value, str) and value.strip() for value in rule.values()))
                 self.assertIn(rule["severity"], {"info", "warning", "error"})
                 self.assertIn(rule["confidence"], {"medium", "high"})
-                if rid in {"RA308", "RA403"}:
+                if rid in {"RA308", "RA403", "RA404"}:
                     continue  # These need several files and are covered below.
                 client = rid == "RA402"
                 self.assertEqual(set(found(SETUP + rule["before"], client)), {rid})

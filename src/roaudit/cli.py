@@ -29,7 +29,9 @@ def parser():
     commands = cli.add_subparsers(dest="command", required=True)
     rules = commands.add_parser("rules", help="list checks or explain a single rule")
     rules.add_argument("id", nargs="?", choices=sorted(CATALOG))
-    check = commands.add_parser("scan", help="inspect a directory or a single source file")
+    check = commands.add_parser(
+        "scan", help="inspect a project folder, a Luau file, or a place or model file"
+    )
     check.add_argument("path", nargs="?", default=".", type=Path)
     check.add_argument(
         "--config", type=Path, help="TOML settings file (default: roaudit.toml in the scan root)"
