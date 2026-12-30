@@ -6,7 +6,9 @@
 
 
 
-Free, open source (MIT) and private: it works on your computer, never runs or changes your scripts, and needs no account. **Version 0.1.0-rc.1, not yet released.**
+Free, open source (MIT) and private: it works on your computer, never runs or changes your scripts, and needs no account. **[Public pre-release v0.1.0-rc.1](https://github.com/daahenbakir817-creator/RoAudit/releases/tag/v0.1.0-rc.1)**
+
+[Download Windows x64](https://github.com/daahenbakir817-creator/RoAudit/releases/download/v0.1.0-rc.1/RoAudit-windows-x64.zip) · [Studio plugin](https://github.com/daahenbakir817-creator/RoAudit/releases/download/v0.1.0-rc.1/RoAudit.rbxmx) · [Python archive](https://github.com/daahenbakir817-creator/RoAudit/releases/download/v0.1.0-rc.1/roaudit.pyz) · [Checksums](https://github.com/daahenbakir817-creator/RoAudit/releases/download/v0.1.0-rc.1/SHA256SUMS.txt)
 
 ## Choose how to use it
 
@@ -90,11 +92,11 @@ roaudit scan . --json before.json
 roaudit scan . --baseline before.json --new-only --fail-on warning
 ```
 
-This repository is also a GitHub Action that marks the affected lines. Replace the placeholders with the repository owner and a commit you reviewed:
+This repository is also a GitHub Action that marks the affected lines. This example pins the first preview by commit.
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: OWNER/RoAudit@COMMIT
+- uses: daahenbakir817-creator/RoAudit@ce8a8ddf42b2df7248da972530b6ff6e9bdc941c
   with:
     fail-on: error
 ```

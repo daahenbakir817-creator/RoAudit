@@ -1,6 +1,6 @@
 # Project status · 30 December 2026
 
-**0.1.0-rc.1** is a local release candidate on `feat/place-files-and-plugin`. No public release, tag, remote upload or store installation. The license in the tree is MIT.
+[0.1.0-rc.1](https://github.com/daahenbakir817-creator/RoAudit/releases/tag/v0.1.0-rc.1) is a public GitHub pre-release based on ce8a8dd. MIT license. Creator Store publication is pending.
 
 - 23 checks in the CLI and Studio engine. The local browser app uses the Python engine.
 - Source folders, Rojo settings, place/model files, comparisons, suppression, severity gates, editor annotations and offline reports.
@@ -10,4 +10,4 @@
 
 ## Release gates
 
-Verify the installed plugin in a dedicated Studio environment with plugin authoring permission. Check toolbar, editor integration and settings persistence. Review repository identity, distribution name and license with the owner. Obtain explicit publication approval before GitHub or Creator Store actions. Hosted CI and real-user trials remain outstanding.
+Verify the installed plugin in a dedicated Studio environment with plugin authoring permission. Check toolbar, editor integration and settings persistence. Obtain separate approval for Creator Store distribution or community outreach. Check hosted CI before promoting a stable release. Real-user trials remain outstanding.

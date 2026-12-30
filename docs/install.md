@@ -1,10 +1,10 @@
 # Install RoAudit
 
-No release has been published yet. The local candidate builds are in `dist/rc1`. Verify downloads against `SHA256SUMS.txt` before using them. Until then, build the files from a checkout as shown at the end.
+Download the [public preview](https://github.com/daahenbakir817-creator/RoAudit/releases/tag/v0.1.0-rc.1) and verify the downloaded files against [SHA256SUMS.txt](https://github.com/daahenbakir817-creator/RoAudit/releases/download/v0.1.0-rc.1/SHA256SUMS.txt).
 
 ## Studio plugin
 
-1. Get `RoAudit.rbxmx`.
+1. Get [RoAudit.rbxmx](https://github.com/daahenbakir817-creator/RoAudit/releases/download/v0.1.0-rc.1/RoAudit.rbxmx).
 2. Put it in your local plugins folder. In Studio, open the **Plugins** tab and choose **Plugins Folder**, or go there yourself:
    - Windows: `%LOCALAPPDATA%\Roblox\Plugins`
    - macOS: `~/Documents/Roblox/Plugins`
@@ -17,7 +17,7 @@ The plugin reads scripts and opens them when you ask. It has no network code and
 
 ## Windows app
 
-1. Get `RoAudit-windows-x64.zip` and extract the whole file.
+1. Get [RoAudit-windows-x64.zip](https://github.com/daahenbakir817-creator/RoAudit/releases/download/v0.1.0-rc.1/RoAudit-windows-x64.zip) and extract the whole file.
 2. Double-click **Start RoAudit**. It opens in your browser.
 3. Drop your place file on the page. In Studio, the File menu lets you save your game as a file.
 

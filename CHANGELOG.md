@@ -1,8 +1,8 @@
 # Release notes
 
-## 0.1.0-rc.1 · Local candidate
+## 0.1.0-rc.1 · Public pre-release
 
-First review candidate. No public release yet.
+[Download this preview](https://github.com/daahenbakir817-creator/RoAudit/releases/tag/v0.1.0-rc.1).
 
 **Three ways to use it**
 - Roblox Studio plugin with search, filters, explanations, line navigation and optional findings in the script editor.
