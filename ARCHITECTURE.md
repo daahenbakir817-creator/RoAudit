@@ -36,7 +36,7 @@ Two versions of the rules can drift apart. `scripts/parity.py` prevents that: it
 - **Own parser.** Rules need resolved locals, parents and positions without a native binary. The cost is following Luau syntax changes.
 - **Precision over recall.** A rule stays silent when a value or receiver is unknown.
 - **No overall score.** A single number would suggest measured quality. Reports show counts by severity, coverage and complexity per function instead.
-- **No source in reports.** Findings hold positions and one-way fingerprints, so a leaked report does not leak code.
+- **Source excerpts.** Local app views can show code. Saved app reports omit it. CLI HTML includes it only with `--include-code`. Paths and fingerprints still deserve protection.
 - **The app runs in the browser.** It needs no graphical toolkit and looks the same everywhere. The server accepts only this computer, a random address and its own page.
 - **Read-only.** Only report files named on the command line are written. Existing files are replaced only with `--force`, and only when they are recognized reports.
 

@@ -26,11 +26,11 @@ def test_browser(browser, capture):
         for width, height in [(1440, 960), (1024, 850), (768, 940), (390, 844), (320, 760)]:
             page.set_viewport_size(dict(width=width, height=height))
             page.goto(html.as_uri())
-            assert page.locator(".issue").count() == 15, issues
+            assert page.locator(".issue").count() == 14, issues
             if capture and width in (1440, 390):
                 page.screenshot(path=f"docs/images/report-{width}.png")
             page.click("#quick")
-            assert page.locator(".issue").count() == 3
+            assert page.locator(".issue").count() == 2
             page.click("#reset")
             page.select_option("#severity", "info")
             assert page.locator(".issue").count() == 3
@@ -47,7 +47,7 @@ def test_browser(browser, capture):
                     page.click("#view-" + view)
                 if view == "files":
                     page.select_option("#order", "lines")
-                    assert page.locator(".file").count() == 10
+                    assert page.locator(".file").count() == 12
                 if view == "dependencies":
                     page.locator(".module summary").first.click()
                     page.wait_for_selector(".targets li")
@@ -59,7 +59,7 @@ def test_browser(browser, capture):
         html.write_text(render(comparison, "html"), "utf-8")
         page.goto(html.as_uri())
         page.click("#delta .unchanged")
-        assert page.locator(".issue").count() == 15
+        assert page.locator(".issue").count() == 17
         page.click("#delta .new")
         assert page.locator(".issue").count() == 0
         data["files"][0]["path"] = "</script><img src=x>"
@@ -68,7 +68,7 @@ def test_browser(browser, capture):
         page.goto(html.as_uri())
         assert not page.locator("img").count()
         page.get_by_text("Next", exact=True).click()
-        assert page.locator(".issue").count() == 20
+        assert page.locator(".issue").count() == 16
         site = Path("docs/index.html").resolve()
         for width in (320, 768, 1440):
             page.set_viewport_size(dict(width=width, height=920))

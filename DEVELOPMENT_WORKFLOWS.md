@@ -64,3 +64,11 @@ Tests are in `tests/test_regressions.py` as `test_d1...`.
 - A rule that finds nothing is not evidence of clean code.
 - Passing tests written by the author of a rule prove little. The review found 15 more problems after 75 passing tests.
 - Most false alarms came from guards, so test the guarded form of every pattern.
+
+
+## Final integration review · 30 December 2026
+
+- Browser checks still assumed the old fixture and ungrouped rows. Updated assertions for 14 visible groups, two quick wins, 17 groups including suggestions, 12 files and 16 rows on page two of the expanded fixture. Replayed five widths in Edge.
+- The folder test compared a whole header to a filename even though project discovery adds a note. Assert the exact document title and the name portion of the header. The app suite passed.
+- Rebuilt stale HTML with scripts/examples.py. Run its check and both browser suites whenever the fixture, grouping or controls change.
+- Setuptools treated the assets directory as an undeclared package. Explicitly include the three runtime packages. Check an offline wheel install against the full suite and the stored examples.

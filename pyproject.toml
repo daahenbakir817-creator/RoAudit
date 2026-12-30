@@ -18,7 +18,8 @@ roaudit = "roaudit.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-namespaces = false
+namespaces = true
+include = ["roaudit", "roaudit.syntax", "roaudit.assets"]
 
 [tool.setuptools.package-data]
 roaudit = ["assets/*"]

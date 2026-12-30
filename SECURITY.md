@@ -16,5 +16,5 @@ Maintainers should acknowledge the report privately, confirm scope on a disposab
 
 - Use a trusted build and limit access to the project and report directories. Treat downloaded reports and configuration like other files from that source.
 - Run scans of unfamiliar repositories in an isolated environment with limited permissions and resources. Keep CI jobs read-only and free of release credentials. Never execute scripts provided by the project under review.
-- Reports can reveal relative paths, module relationships, locations and findings. Review them before sharing, including generated artifacts, baselines, screenshots and CI logs. Prefer a synthetic fixture for public discussion.
+- HTML generated with `--include-code` contains source excerpts. Reports can reveal relative paths, module relationships, locations and findings. Review them before sharing, including generated artifacts, baselines, screenshots and CI logs. Prefer a synthetic fixture for public discussion.
 - For incorrect advice without a security impact, use the finding issue template.

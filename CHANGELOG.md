@@ -14,7 +14,7 @@ First review candidate. No public release yet.
 - Folders with Luau files and an optional Rojo project.
 
 **Checks and reports**
-- 20 checks for security, player data, memory, structure, performance, Roblox APIs and quality.
+- 23 checks for security, player data, memory, structure, performance, Roblox APIs and quality.
 - Repeated findings of one check in one script are shown as one topic.
 - Text, Markdown, JSON, SARIF, GitHub annotations and an interactive HTML report.
 - Baselines, explained exceptions, rule settings and a severity gate.

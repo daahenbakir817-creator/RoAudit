@@ -1,6 +1,6 @@
 # Install RoAudit
 
-No release has been published yet. Until then, build the files from a checkout as shown at the end.
+No release has been published yet. The local candidate builds are in `dist/rc1`. Verify downloads against `SHA256SUMS.txt` before using them. Until then, build the files from a checkout as shown at the end.
 
 ## Studio plugin
 
@@ -53,3 +53,6 @@ python scripts/windows.py --runtime python-3.14.11-embed-amd64.zip
 ```
 
 The last command needs the embeddable package for Windows x64 from [python.org](https://www.python.org/downloads/windows/). Its hash is checked.
+
+
+Build the Python wheel with `python -m build --wheel` in an environment with the build frontend installed. For an offline install use `python -m pip install --no-index --no-deps ./roaudit-0.1.0rc1-py3-none-any.whl` from the directory containing the wheel.

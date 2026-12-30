@@ -4,7 +4,7 @@ Read [PROJECT_STATUS.md](PROJECT_STATUS.md) and [HANDOVER.md](HANDOVER.md) first
 
 **Hard rules**
 - Runtime code uses Python 3.11+ and its standard library. No network access, telemetry or accounts.
-- A scan never executes project code, changes project files or puts source text in a report.
+- A scan never executes project code, changes project files or includes source in a saved report without explicit opt-in.
 - Use only original synthetic code in examples and tests. Never open, copy or test against the owner's other Roblox projects or open Studio places. Keep third-party checkouts outside this repository.
 - No credentials, personal data, email addresses or absolute user paths in tracked files.
 - Never publish, push, release, post, message or submit anything without the owner's explicit approval right before that action. Ask before downloading, installing software or spending money.

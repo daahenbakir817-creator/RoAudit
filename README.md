@@ -2,9 +2,9 @@
 
 # RoAudit for Roblox
 
-**Find the script problems that Studio does not tell you about.** A listener that piles up for every player who joins. A remote that lets a player set their own coins. A data store call that can lose a save. RoAudit reads all scripts of your game, shows the exact line and explains what to do about it.
+**Review Roblox scripts before you ship a change.** A listener that piles up for every player who joins. A remote that lets a player set their own coins. A data store call that can lose a save. RoAudit reads all scripts of your game, shows the exact line and explains what to do about it.
 
-![The RoAudit panel in Roblox Studio, with a list of findings and one finding explained](docs/images/plugin.png)
+
 
 Free, open source (MIT) and private: it works on your computer, never runs or changes your scripts, and needs no account. **Version 0.1.0-rc.1, not yet released.**
 
@@ -16,9 +16,31 @@ Free, open source (MIT) and private: it works on your computer, never runs or ch
 | Want to check a saved game on Windows | **RoAudit app** | [Download, extract, double-click](docs/install.md#windows-app) |
 | Use Rojo, Git or CI | **Command line** | [Install with Python](docs/install.md#command-line) |
 
-All three use the same 20 checks. The plugin and the command line are compared automatically and must report the same findings.
+All three offer **23 checks**. The Luau and Python engines agreed on 17 public checkouts and the Harbor examples in the [latest comparison](BENCHMARKS.md). Studio settings, package exclusions and available scripts can change the results.
+
+## Try it in a minute
+
+From a checkout with Python 3.11 or later, run the bundled example without installing dependencies.
+
+```sh
+cd src
+python -m roaudit scan ../examples/Harbor.rbxlx --html ../report.html
+cd ..
+```
+
+Open `report.html` locally. Harbor deliberately contains **16 problems and 3 suggestions across 12 scripts**. Expand a row to see the reasoning. Some repeated locations share a row. Do not deploy the example.
+
+![RoAudit desktop report for the Harbor fixture](docs/images/report-1440.png)
+
+[Sample report](docs/example/report.html) · [Compare revisions](docs/example/comparison.html) · [Mobile screenshot](docs/images/report-390.png) · [Install and build](docs/install.md)
+
+The local app displays nearby code. Its saved report omits those excerpts. The CLI includes them only with `--include-code`. Keep reports private because paths and relationships can identify your project.
 
 ### In Studio
+
+![RoAudit panel reviewing Harbor in Studio](docs/images/plugin.png)
+
+This capture shows the current panel mounted in an isolated Studio test place. The complete installed toolbar and editor integration still need a live acceptance test.
 
 Open the RoAudit panel and choose **Scan this place**. Open a finding to read why it matters, then jump to the line. Findings can also appear in the script editor, next to Studio's own warnings.
 
@@ -55,7 +77,7 @@ RoAudit finds your Rojo project and `roaudit.toml` by itself. See the [command r
 
 A finding points to a known risky pattern. It is not proof of a bug, and an empty report is not proof that everything works. RoAudit prefers to stay silent when it is unsure, so it misses problems too.
 
-We ran it on 17 public projects and read the findings. It found real mistakes, such as a shop calendar with the same date twice and a game that loads player data without handling errors. It also reported things that do not matter. The [measurements](BENCHMARKS.md) and [limits](KNOWN_LIMITATIONS.md) are public, including what did not work.
+We scanned 17 public projects and manually reviewed a sample during development. It found real mistakes, such as a shop calendar with the same date twice and a game that loads player data without handling errors. It also reported things that do not matter. The [measurements](BENCHMARKS.md) and [limits](KNOWN_LIMITATIONS.md) are public, including what did not work.
 
 Use it next to Studio's Script Analysis and [Selene](https://github.com/Kampfkarren/selene), which check general Luau mistakes. [How RoAudit compares](RESEARCH.md).
 

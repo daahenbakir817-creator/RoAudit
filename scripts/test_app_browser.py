@@ -48,7 +48,8 @@ def check(browser, capture):
     page.click("#other")
     page.set_input_files("#folder", HARBOR)
     report.locator(".issue").first.wait_for()
-    assert page.locator("#title").inner_text() == "Harbor"
+    assert page.title() == "Harbor · RoAudit"
+    assert page.locator("#title").inner_text().split(" · ")[0].strip() == "Harbor", page.locator("#title").inner_text()
     assert report.locator("#total").inner_text() == "16"
     page.click("#other")
 

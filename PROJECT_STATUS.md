@@ -1,33 +1,13 @@
-# Project status
+# Project status · 30 December 2026
 
-Last updated 29 December 2026. Version 0.1.0-rc.1, local only. Nothing has been published.
+**0.1.0-rc.1** is a local release candidate on `feat/place-files-and-plugin`. No public release, tag, remote upload or store installation. The license in the tree is MIT.
 
-**State:** a working release candidate for a small trial. It is not yet proven in daily use by other developers.
+- 23 checks in the CLI and Studio engine. The local browser app uses the Python engine.
+- Source folders, Rojo settings, place/model files, comparisons, suppression, severity gates, editor annotations and offline reports.
+- [141 tests and integration checks](TEST_PLAN.md). [17 public projects](BENCHMARKS.md) with 332 findings and no reported parse failures. No representative precision estimate.
+- [Harbor report](docs/example/report.html) and [Studio panel](docs/images/plugin.png) refreshed. The latter uses a test host, not an installed toolbar.
+- Local packages in the ignored dist/rc1 folder. Rebuild instructions in [install](docs/install.md).
 
-## Works, with evidence in [TEST_PLAN.md](TEST_PLAN.md) and [BENCHMARKS.md](BENCHMARKS.md)
+## Release gates
 
-- 19 rules, each with an explanation, fix, example, limits and tests
-- Scan with automatic settings and Rojo project, baselines, suppressions, severity gate
-- Text, Markdown, JSON, SARIF, GitHub annotations and an interactive HTML report
-- `pip install .`, single-file `.pyz`
-- 94 tests, browser test, field validation on eight public projects
-
-## Not proven
-
-- Six of the nine newest rules (RA202, RA306, RA307, RA308, RA402, RA501) found nothing in the public projects, so their value in real games is unknown.
-- The GitHub workflow and action have never run on GitHub. Linux, macOS and Python 3.11, 3.12 and 3.14 are untested.
-- The optional Windows package (`scripts/windows.py`) was not rebuilt after the latest changes.
-
-## Not built, on purpose or for later
-
-Studio plugin, asset and instance checks, unused code detection, nested Rojo projects, and an overall score. Reasons are in [ROADMAP.md](ROADMAP.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
-
-## Decisions for the owner
-
-1. Approve publication, the repository owner and name, and the MIT license.
-2. Choose the public commit identity. Commits now use the placeholder `RoAudit Maintainers`.
-3. Find three to five developers willing to try it on a real project.
-
-## Next step
-
-Run a trial on a real project the owner chooses, and record wrong and missing findings. Until then, prefer fixing over adding rules.
+Verify the installed plugin in a dedicated Studio environment with plugin authoring permission. Check toolbar, editor integration and settings persistence. Review repository identity, distribution name and license with the owner. Obtain explicit publication approval before GitHub or Creator Store actions. Hosted CI and real-user trials remain outstanding.

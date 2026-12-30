@@ -11,22 +11,19 @@
 
 Set `PYTHONPATH=src` or install the project first.
 
-## Latest results · 29 December 2026 · Windows 11, CPython 3.13.17
+## Latest results · 30 December 2026
 
 | Check | Result |
 | --- | --- |
-| Tests | 94 passed |
-| Regression tests on the code before the review | 13 of the 13 review defects run there fail, as intended. The speed test (D3) was not rerun; the reviewer measured the old times |
-| Example check | Passed |
-| Browser, Microsoft Edge (Chromium 159) | Passed |
-| `pip install .` in a clean environment | Passed |
-| Portable `.pyz` | Works; two builds were identical |
-| Action script | Run locally in Bash: gate, baseline, invalid path and hostile folder |
+| Windows 11 unit suite | 141 passed on CPython 3.13.17 from source and an offline wheel install, and 141 on 3.14.11 from the extracted portable runtime |
+| Generated examples and plugin catalog | Both check scripts passed |
+| Luau | All plugin sources compiled. The parity harness reported no extra or missing records across both Harbor inputs, the snippet suite and 17 public projects |
+| Studio Edit mode | Harbor fixture with current module sources under TestService. Session.scan and Interface.mount rendered 19 findings in 17 groups across 12 scripts. Nine test modules skipped as packages. Screenshot captured in this session |
+| Edge 159 | Report at widths 320, 390, 768, 1024 and 1440. Search, filters, keyboard expansion, dependencies, pagination, comparisons, offline requests and HTML isolation passed |
+| Local app | Example, file, folder, drop, error handling, report download and rescan passed |
+| Packages | Both Windows ZIP and Python archive produced identical SHA-256 digests on repeat builds. Wheel, portable runtime and Python archive generated identical HTML for the same input path |
+| Field and size tests | See [benchmarks](BENCHMARKS.md) |
 
-## Not tested
+## Open checks
 
-- Linux, macOS and other Python versions. The workflow covers them but has never run, because the repository is not published.
-- The action on GitHub itself.
-- Screen readers, and browsers other than Edge.
-- The portable Windows package from `scripts/windows.py`, after the latest changes.
-- Trees were compared with expectations by hand and in tests, not with the official Luau parser.
+The Studio test used a temporary panel host and in-memory settings in a dedicated example place. The Studio plugin authoring API denied permission. Installation, toolbar mounting, persistent settings, script navigation and inline diagnostics remain unverified in a live installed plugin. No private place was used. Linux, macOS, hosted GitHub Actions, screen readers and other browsers remain unverified during this pass.
